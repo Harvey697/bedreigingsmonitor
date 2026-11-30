@@ -49,7 +49,13 @@ export const VisitorFeedbackModal: React.FC<VisitorFeedbackModalProps> = ({
                 Reactie- & Vragenformulier
               </h3>
               <p className="text-xs text-slate-600">
-                Stel uw vraag of reageer op cyberdreigingen • Bedreigingsmonitor.nl
+                Stel uw vraag of mail direct naar{' '}
+                <a
+                  href="mailto:info@bedreigingsmonitor.nl"
+                  className="font-mono-code font-semibold text-emerald-700 hover:underline"
+                >
+                  info@bedreigingsmonitor.nl
+                </a>
               </p>
             </div>
           </div>

@@ -1449,6 +1449,16 @@ export const VisitorFeedbackManager: React.FC<VisitorFeedbackManagerProps> = ({
               <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
                 Alle vragen en meldingen worden via dit beveiligde platform geregistreerd. U ontvangt automatisch een uniek referentienummer.
               </p>
+              <a
+                href="mailto:info@bedreigingsmonitor.nl"
+                className="flex items-center justify-between gap-2 p-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-900 text-xs sm:text-sm font-semibold transition-colors"
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <Mail className="w-4 h-4 text-emerald-700 shrink-0" />
+                  <span className="truncate font-mono-code">info@bedreigingsmonitor.nl</span>
+                </span>
+                <span className="text-xs text-emerald-700 shrink-0">Direct mailen →</span>
+              </a>
               <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
                 <div className="flex items-center gap-2 text-slate-900 text-xs sm:text-sm">
                   <Bot className="w-4 h-4 text-purple-600" />

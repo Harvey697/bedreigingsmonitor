@@ -236,6 +236,22 @@ export const ThreatDetailModal: React.FC<ThreatDetailModalProps> = ({
         {/* Footer actions */}
         <div className="mt-4 pt-3 sm:pt-4 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div className="flex items-center gap-2 flex-wrap">
+            {threat.proofSampleUrl && /^https?:\/\//i.test(threat.proofSampleUrl) && (
+              <a
+                href={threat.proofSampleUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-900 text-xs font-bold border border-sky-300 transition-colors min-h-[40px]"
+              >
+                <ExternalLink className="w-3.5 h-3.5 text-sky-700" />
+                <span>
+                  {threat.proofSampleUrl.toLowerCase().endsWith('.pdf')
+                    ? 'Open Rapport (PDF)'
+                    : 'Open Bronlink'}
+                </span>
+              </a>
+            )}
+
             <button
               type="button"
               onClick={() => onOpenVerification(threat)}

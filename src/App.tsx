@@ -22,6 +22,7 @@ import {
   Pill,
   RefreshCw,
   Eye,
+  Mail,
 } from 'lucide-react';
 import {
   DarkwebChatterItem,
@@ -1349,8 +1350,9 @@ export default function App() {
                 <p className="text-sm sm:text-[15px] text-slate-700 w-full leading-relaxed">
                   Goede cyberbeveiliging draait om <strong className="text-emerald-800">preventie, kennisdeling en praktische tips</strong>. Ontdek hieronder de inzichten van{' '}
                   <strong className="text-slate-900">Security Delta Den Haag (HSD)</strong>,{' '}
-                  <strong className="text-slate-900">Brabant House of Cyber</strong> en het{' '}
-                  <strong className="text-slate-900">Centrum voor Veiligheid en Digitalisering (CVD) Apeldoorn</strong>, samen met direct handelingsadvies.
+                  <strong className="text-slate-900">Brabant House of Cyber</strong>,{' '}
+                  <strong className="text-slate-900">CVD Apeldoorn</strong> en het{' '}
+                  <strong className="text-slate-900">DIVD</strong>, samen met direct handelingsadvies.
                 </p>
               </div>
 
@@ -2505,6 +2507,16 @@ export default function App() {
               <div className="font-mono-code text-xs text-slate-600">
                 NCSC-NL / CSIRT · NIS2 Essentieel · V5.6
               </div>
+              <span className="text-slate-300 hidden sm:inline">|</span>
+
+              <a
+                href="mailto:info@bedreigingsmonitor.nl"
+                className="min-h-[40px] px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-900 hover:text-emerald-950 transition-colors flex items-center gap-2 font-mono-code text-sm sm:text-[15px] font-bold"
+                title="Stuur een e-mail naar info@bedreigingsmonitor.nl"
+              >
+                <Mail className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-700 shrink-0" />
+                <span>info@bedreigingsmonitor.nl</span>
+              </a>
               <span className="text-slate-300 hidden sm:inline">|</span>
 
               <button

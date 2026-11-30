@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 
 interface DutchCyberCenter {
-  id: 'HSD_DEN_HAAG' | 'BHOC_BRABANT' | 'CVD_APELDOORN';
+  id: 'HSD_DEN_HAAG' | 'BHOC_BRABANT' | 'CVD_APELDOORN' | 'DIVD_NL';
   name: string;
   shortName: string;
   cityAndRegion: string;
@@ -200,6 +200,48 @@ const DUTCH_CYBER_CENTERS: DutchCyberCenter[] = [
     ],
     positiveImpactQuote:
       'Het CVD in Apeldoorn laat zien dat technologie pas echt veilig is als we ook investeren in de mens: door mbo, hbo, universiteit, politie en bedrijfsleven te verbinden, groeit een nieuwe generatie digitale beschermers.',
+  },
+  {
+    id: 'DIVD_NL',
+    name: 'Dutch Institute for Vulnerability Disclosure (DIVD) — CSIRT',
+    shortName: 'DIVD (CSIRT NL)',
+    cityAndRegion: 'Den Haag / Landelijk • Openbaar Vrijwilligers-CSIRT',
+    badgeText: 'KWETSBAARHEDENSCANNER & CSIRT • TRANSPARANT',
+    accentColor: 'emerald',
+    websiteUrl: 'https://www.divd.nl',
+    secondaryUrl: 'https://csirt.divd.nl',
+    secondaryUrlLabel: 'DIVD CSIRT',
+    tertiaryUrl:
+      'https://merlon-cdn.s3.nl-ams.scw.cloud/acefd0fc-31d7-4887-b983-a39ac35c1a86/DIVD_IncidentReport_v2.1.pdf',
+    tertiaryUrlLabel: 'Incidentrapport v2.1 (PDF)',
+    foundedOrLaunch: 'Opgericht in 2019 • Vrijwilligerscollectief van ethische hackers & onderzoekers',
+    scaleMetric: 'Honderden vrijwillige security-onderzoekers & wereldwijde notificaties',
+    missionSummary:
+      'Het Dutch Institute for Vulnerability Disclosure (DIVD) spoort wereldwijd en in Nederland kwetsbare systemen op om eigenaren tijdig te waarschuwen vóórdat aanvallers toeslaan. In september 2026 publiceerde DIVD openhartig het forensisch incidentrapport v2.1 ("When, not if..." — DIVD-2026-00014) over de Zammad zero-day keten (CVE-2026-102489 & CVE-2026-102490) met lessen over AI-gestuurde aanvallen.',
+    keyPartners: [
+      'NCSC-NL & Digital Trust Center',
+      'The Shadowserver Foundation',
+      'Merlon & NVISO (Forensisch onderzoek)',
+      'Nederlandse & Europese CSIRT-gemeenschap',
+    ],
+    coreThemes: [
+      {
+        title: 'Proactieve Kwetsbaarhedendetectie & Meldingen',
+        detail:
+          'Vrijwilligers scannen verantwoord het internet op bekende kritieke lekken en sturen beheerders gerichte waarschuwingen met patch-instructies.',
+      },
+      {
+        title: 'Transparant Incidentrapport v2.1 (DIVD-2026-00014)',
+        detail:
+          'Volledige technische analyse door Merlon & NVISO van een aanval met agentic AI-tooling via Zammad zero-days CVE-2026-102489 en CVE-2026-102490.',
+      },
+    ],
+    practicalBenefitForVisitor: [
+      'Download en lees het volledige DIVD Incidentrapport v2.1 (PDF) voor directe detectieregels en verdedigingslessen.',
+      'Volg live kwetsbaarheidsdossiers en patch-adviezen via csirt.divd.nl en divd.nl.',
+    ],
+    positiveImpactQuote:
+      'Door niet alleen anderen te waarschuwen maar ook open en eerlijk lessen te delen uit een eigen incident (DIVD-2026-00014), maakt DIVD heel cyberverdedigend Nederland sterker.',
   },
 ];
 
@@ -437,11 +479,14 @@ const POSITIVE_CYBER_WINS_NL = [
   },
   {
     id: 'win-divd-ncsc',
-    badge: '🇳🇱 PROACTIEVE BESCHERMING',
-    title: 'Duizenden Nederlandse servers dit jaar tijdig gepatcht vóórdat aanvallers konden toeslaan',
+    badge: '🇳🇱 PROACTIEVE BESCHERMING & TRANSPARANTIE',
+    title: 'DIVD publiceert openhartig Incidentrapport v2.1 (DIVD-2026-00014) & waarschuwt duizenden beheerders',
     description:
-      'Dankzij de nauwe samenwerking tussen NCSC-NL, het Digital Trust Center (DTC) en vrijwilligers van het Dutch Institute for Vulnerability Disclosure (DIVD) ontvangen Nederlandse organisaties direct een waarschuwing zodra een nieuw lek wordt ontdekt. Daardoor worden de meeste kwetsbaarheden gedicht nog vóórdat er schade ontstaat.',
-    source: 'NCSC-NL & DIVD CSIRT Jaarbeeld',
+      'Vrijwilligers van het Dutch Institute for Vulnerability Disclosure (DIVD) waarschuwen Nederlandse organisaties proactief bij nieuwe lekken. Daarnaast deelde DIVD transparant het forensische Incidentrapport v2.1 ("When, not if...") over CVE-2026-102489 & CVE-2026-102490 zodat verdedigers zich tegen AI-gestuurde aanvallen kunnen wapenen.',
+    source: 'DIVD CSIRT & Merlon / NVISO (DIVD_IncidentReport_v2.1.pdf)',
+    reportUrl:
+      'https://merlon-cdn.s3.nl-ams.scw.cloud/acefd0fc-31d7-4887-b983-a39ac35c1a86/DIVD_IncidentReport_v2.1.pdf',
+    reportLabel: 'Lees DIVD Incidentrapport v2.1 (PDF)',
   },
   {
     id: 'win-coalities',
@@ -474,7 +519,7 @@ export const DutchCyberResilienceHub: React.FC<DutchCyberResilienceHubProps> = (
     'ALL' | 'THUIS_BURGER' | 'MKB_MAAKINDUSTRIE' | 'IT_EN_NIS2'
   >('ALL');
   const [selectedCenterId, setSelectedCenterId] = useState<
-    'ALL' | 'HSD_DEN_HAAG' | 'BHOC_BRABANT' | 'CVD_APELDOORN'
+    'ALL' | 'HSD_DEN_HAAG' | 'BHOC_BRABANT' | 'CVD_APELDOORN' | 'DIVD_NL'
   >('ALL');
   const [checkedTips, setCheckedTips] = useState<string[]>([
     'tip-passkeys-mfa',
@@ -507,6 +552,11 @@ export const DutchCyberResilienceHub: React.FC<DutchCyberResilienceHubProps> = (
       { label: 'Brabant House of Cyber', url: 'https://www.mind-labs.eu/nieuws/brabant-house-of-cyber/' },
       { label: 'CWB Brainport', url: 'https://cwbrainport.nl/' },
       { label: 'CVD Apeldoorn', url: 'https://www.cvdnederland.nl' },
+      { label: 'DIVD (divd.nl)', url: 'https://www.divd.nl' },
+      {
+        label: 'DIVD Incidentrapport v2.1 (PDF)',
+        url: 'https://merlon-cdn.s3.nl-ams.scw.cloud/acefd0fc-31d7-4887-b983-a39ac35c1a86/DIVD_IncidentReport_v2.1.pdf',
+      },
       { label: 'NCSC-NL', url: 'https://www.ncsc.nl' },
       { label: 'Digital Trust Center', url: 'https://www.digitaltrustcenter.nl' },
       { label: 'Politie Checkjehack.nl', url: 'https://www.politie.nl/informatie/checkjehack.html' },
@@ -560,7 +610,7 @@ export const DutchCyberResilienceHub: React.FC<DutchCyberResilienceHubProps> = (
               <span>POSITIEVE CYBERWEERBAARHEID &amp; ADVIES NL</span>
             </span>
             <span className="px-2.5 py-1 rounded-full bg-teal-50 text-teal-900 border border-teal-200 text-xs font-mono-code font-semibold">
-              HSD Den Haag · Brabant House of Cyber · CVD Apeldoorn
+              HSD Den Haag · Brabant House of Cyber · CVD Apeldoorn · DIVD
             </span>
           </div>
 
@@ -574,8 +624,9 @@ export const DutchCyberResilienceHub: React.FC<DutchCyberResilienceHubProps> = (
           <p className="text-sm sm:text-[15px] text-slate-700 max-w-4xl leading-relaxed">
             Directe links en praktische handvatten van{' '}
             <strong className="text-slate-900">Security Delta (HSD)</strong>,{' '}
-            <strong className="text-slate-900">Brabant House of Cyber</strong> en{' '}
-            <strong className="text-slate-900">CVD Apeldoorn</strong>.
+            <strong className="text-slate-900">Brabant House of Cyber</strong>,{' '}
+            <strong className="text-slate-900">CVD Apeldoorn</strong> en het{' '}
+            <strong className="text-slate-900">DIVD</strong>.
           </p>
         </div>
 
@@ -609,20 +660,21 @@ export const DutchCyberResilienceHub: React.FC<DutchCyberResilienceHubProps> = (
             <h3 className="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
               <Building2 className="w-5 h-5 text-emerald-600" />
               <span>
-                De 3 Nederlandse Cyber-Innovatie &amp; Weerbaarheidscentra
+                De 4 Nederlandse Cyber-Innovatie &amp; Weerbaarheidscentra
               </span>
             </h3>
             <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
-              Waar overheid, wetenschap, onderwijs (MBO/HBO/WO), Defensie en bedrijfsleven samen bouwen aan een veilig digitaal Nederland:
+              Waar overheid, wetenschap, onderwijs (MBO/HBO/WO), Defensie, ethische hackers (DIVD) en bedrijfsleven samen bouwen aan een veilig digitaal Nederland:
             </p>
           </div>
 
           <div className="flex items-center gap-1.5 flex-wrap">
             {[
-              { id: 'ALL', label: 'Alle 3 Centra' },
+              { id: 'ALL', label: 'Alle 4 Centra' },
               { id: 'HSD_DEN_HAAG', label: '🏛️ Security Delta Den Haag' },
               { id: 'BHOC_BRABANT', label: '🔬 Brabant House of Cyber' },
               { id: 'CVD_APELDOORN', label: '🎓 CVD Apeldoorn' },
+              { id: 'DIVD_NL', label: '🛡️ DIVD (CSIRT NL)' },
             ].map((btn) => (
               <button
                 key={btn.id}
@@ -640,8 +692,8 @@ export const DutchCyberResilienceHub: React.FC<DutchCyberResilienceHubProps> = (
           </div>
         </div>
 
-        {/* 3 Kolommen met de Kenniscentra */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {/* Kolommen met de Kenniscentra */}
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
           {visibleCenters.map((center) => {
             const borderClass =
               center.accentColor === 'emerald'
@@ -764,8 +816,19 @@ export const DutchCyberResilienceHub: React.FC<DutchCyberResilienceHubProps> = (
                   {win.description}
                 </p>
               </div>
-              <div className="pt-2.5 border-t border-slate-100 text-xs font-mono-code text-emerald-700 font-semibold">
-                Bron: {win.source}
+              <div className="pt-2.5 border-t border-slate-100 flex flex-col gap-1.5 text-xs font-mono-code text-emerald-700 font-semibold">
+                <span>Bron: {win.source}</span>
+                {'reportUrl' in win && win.reportUrl && (
+                  <a
+                    href={win.reportUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-sky-700 hover:text-sky-900 underline font-sans font-bold"
+                  >
+                    <span>{win.reportLabel || 'Bekijk rapport (PDF)'}</span>
+                    <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                  </a>
+                )}
               </div>
             </div>
           ))}
