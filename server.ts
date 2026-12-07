@@ -100,6 +100,7 @@ app.get('/download/index.html', (_req, res) => {
     res.setHeader('Content-Type', 'application/octet-stream');
     res.setHeader('Content-Disposition', 'attachment; filename="index.html"');
     res.setHeader('Content-Length', String(buf.length));
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     res.send(buf);
   } else {
     res.status(500).send('Het bestand kon niet worden samengesteld.');
@@ -1933,12 +1934,17 @@ ensureHostingPackages();
 // 1. Download TAR.GZ archive (Aanbevolen voor Linux / Mijn Domein hosting)
 app.get('/api/download/hosting-tar', (_req, res) => {
   const tarPath = path.resolve(__dirname, 'packages_dist', 'bedreigingsmonitor-nl-hosting.tar.gz');
-  if (!fs.existsSync(tarPath)) {
+  const distIndex = path.resolve(__dirname, 'dist', 'index.html');
+  const isStale =
+    !fs.existsSync(tarPath) ||
+    (fs.existsSync(distIndex) && fs.statSync(distIndex).mtimeMs > fs.statSync(tarPath).mtimeMs);
+  if (isStale) {
     ensureHostingPackages();
   }
   if (fs.existsSync(tarPath)) {
     res.setHeader('Content-Type', 'application/gzip');
     res.setHeader('Content-Disposition', 'attachment; filename="bedreigingsmonitor-nl-hosting.tar.gz"');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     res.download(tarPath, 'bedreigingsmonitor-nl-hosting.tar.gz');
   } else {
     res.status(500).send('Kon .tar.gz pakket niet genereren.');
@@ -1952,12 +1958,17 @@ app.get('/api/download/hosting-package', (req, res) => {
     return res.redirect('/api/download/hosting-tar');
   }
   const zipPath = path.resolve(__dirname, 'packages_dist', 'bedreigingsmonitor-nl-hosting.zip');
-  if (!fs.existsSync(zipPath)) {
+  const distIndex = path.resolve(__dirname, 'dist', 'index.html');
+  const isStale =
+    !fs.existsSync(zipPath) ||
+    (fs.existsSync(distIndex) && fs.statSync(distIndex).mtimeMs > fs.statSync(zipPath).mtimeMs);
+  if (isStale) {
     ensureHostingPackages();
   }
   if (fs.existsSync(zipPath)) {
     res.setHeader('Content-Type', 'application/zip');
     res.setHeader('Content-Disposition', 'attachment; filename="bedreigingsmonitor-nl-hosting.zip"');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     res.download(zipPath, 'bedreigingsmonitor-nl-hosting.zip');
   } else {
     res.status(500).send('Kon .zip pakket niet genereren.');
@@ -1976,6 +1987,7 @@ app.get('/api/download/index-html', (_req, res) => {
     res.setHeader('Content-Type', 'application/octet-stream');
     res.setHeader('Content-Disposition', 'attachment; filename="index.html"');
     res.setHeader('Content-Length', String(buf.length));
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     res.send(buf);
   } else {
     res.status(404).send('index.html niet gevonden.');

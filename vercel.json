@@ -1,6 +1,6 @@
 {
-  "installCommand": "[ -f src/main.tsx ] && npm install --include=dev --legacy-peer-deps || true",
-  "buildCommand": "if [ -f src/main.tsx ]; then ([ -x node_modules/.bin/vite ] || npm install --include=dev --legacy-peer-deps) && ./node_modules/.bin/vite build; else mkdir -p dist && cp \"$(ls -S index*.html|head -n1)\" dist/index.html; fi",
+  "installCommand": "if grep -q 'data:text/javascript;base64' index.html 2>/dev/null; then true; elif [ -f src/main.tsx ]; then npm install --include=dev --legacy-peer-deps; else true; fi",
+  "buildCommand": "if grep -q 'data:text/javascript;base64' index.html 2>/dev/null; then mkdir -p dist && cp index.html dist/index.html; elif [ -f src/main.tsx ]; then ([ -x node_modules/.bin/vite ] || npm install --include=dev --legacy-peer-deps) && ./node_modules/.bin/vite build; else mkdir -p dist && cp \"$(ls -S index*.html|head -n1)\" dist/index.html; fi",
   "outputDirectory": "dist",
   "rewrites": [
     {

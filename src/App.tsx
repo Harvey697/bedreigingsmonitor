@@ -74,11 +74,13 @@ import { VisitorFeedbackModal } from './components/VisitorFeedbackModal';
 import { NcscStatusBoard } from './components/NcscStatusBoard';
 import { AilNetherlandsIntegration } from './components/AilNetherlandsIntegration';
 import { DutchCyberResilienceHub } from './components/DutchCyberResilienceHub';
+import { NcscCwnMeasuresPortal } from './components/NcscCwnMeasuresPortal';
 import { GitHubPushModal } from './components/GitHubPushModal';
 import { getDefaultExecutiveSummary } from './utils/pdfExport';
 
 type ActiveViewTab =
   | 'HOME_OVERZICHT'
+  | 'NCSC_CWN_MAATREGELEN'
   | 'WEERBAARHEID_EN_CENTRA'
   | 'AIL_NL_ANALYZER'
   | 'CRIMINELE_NEXUS'
@@ -338,6 +340,7 @@ export default function App() {
     const tabParam = params.get('tab') as ActiveViewTab | null;
     const validTabs: ActiveViewTab[] = [
       'HOME_OVERZICHT',
+      'NCSC_CWN_MAATREGELEN',
       'WEERBAARHEID_EN_CENTRA',
       'AIL_NL_ANALYZER',
       'CRIMINELE_NEXUS',
@@ -373,6 +376,10 @@ export default function App() {
       HOME_OVERZICHT: {
         title: 'Bedreigingsmonitor.nl - Cyberweerbaarheid, Tips, Kenniscentra & Actuele Monitor',
         desc: 'Bedreigingsmonitor.nl combineert positief handelingsadvies, praktische cybersecurity-tips en onderzoek van Security Delta (HSD) Den Haag, Brabant House of Cyber en CVD Apeldoorn met een actuele dreigingsmonitor.',
+      },
+      NCSC_CWN_MAATREGELEN: {
+        title: 'NCSC Cyberweerbaarheidsnetwerk (CWN) & Maatregelen tegen Cyberdreigingen | Bedreigingsmonitor.nl',
+        desc: 'Apart portaal over het NCSC Cyberweerbaarheidsnetwerk (CWN), de 5 kernfuncties, schakelorganisaties (ISAC’s, CSIRT’s, OKTT), 5 NCSC Basisprincipes en alle 10 Cyberbeveiligingswet (NIS2) zorgplichtmaatregelen.',
       },
       WEERBAARHEID_EN_CENTRA: {
         title: 'Security Delta Den Haag (HSD), Brabant House of Cyber & CVD Apeldoorn — Tips & Weerbaarheid | Bedreigingsmonitor.nl',
@@ -645,6 +652,25 @@ export default function App() {
             >
               <Radar className="w-4 h-4" />
               <span>Overzicht &amp; Advies</span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab('NCSC_CWN_MAATREGELEN')}
+              className={`flex items-center gap-1.5 min-h-[40px] sm:min-h-[36px] px-3.5 py-2 sm:py-1.5 rounded-xl whitespace-nowrap transition-colors cursor-pointer ${
+                activeTab === 'NCSC_CWN_MAATREGELEN'
+                  ? 'bg-sky-700 text-white shadow-xs font-bold'
+                  : 'text-sky-900 hover:bg-sky-50 bg-sky-50/70 border border-sky-200'
+              }`}
+            >
+              <ShieldCheck className={`w-4 h-4 ${activeTab === 'NCSC_CWN_MAATREGELEN' ? 'text-white' : 'text-sky-700'}`} />
+              <span>NCSC · CWN &amp; Maatregelen</span>
+              <span className={`text-xs px-1.5 py-0.5 rounded font-mono-code font-bold ${
+                activeTab === 'NCSC_CWN_MAATREGELEN'
+                  ? 'bg-sky-800 text-white'
+                  : 'bg-white text-sky-900 border border-sky-200'
+              }`}>
+                CWN · 15
+              </span>
             </button>
 
             <button
@@ -1682,7 +1708,7 @@ export default function App() {
             {(homeSubPage === 'PAGE_3_NCSC_STATUS_EN_AIL' || homeSubPage === 'ALL_COMBINED') && (
               <>
             {/* 4. NCSC-NL Status Board */}
-            <NcscStatusBoard />
+            <NcscStatusBoard onOpenCwnPortal={() => setActiveTab('NCSC_CWN_MAATREGELEN')} />
 
             {/* 7. Criminologische Verbanden Spotlight Alert Card */}
             <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm">
@@ -1964,6 +1990,14 @@ export default function App() {
           </div>
         )}
 
+        {/* Tab: Apart NCSC Cyberweerbaarheidsnetwerk (CWN) & Maatregelen Gedeelte */}
+        {activeTab === 'NCSC_CWN_MAATREGELEN' && (
+          <NcscCwnMeasuresPortal
+            onOpenResilienceHub={() => setActiveTab('WEERBAARHEID_EN_CENTRA')}
+            onOpenVitalInfra={() => setActiveTab('NL_VITALE_INFRA')}
+          />
+        )}
+
         {/* Tab: Nederlandse Cyberweerbaarheid, Praktische Tips & Kenniscentra (Security Delta Den Haag, Brabant House of Cyber, CVD Apeldoorn) */}
         {activeTab === 'WEERBAARHEID_EN_CENTRA' && (
           <DutchCyberResilienceHub compactOnHome={false} />
@@ -2025,7 +2059,7 @@ export default function App() {
         {/* Tab 3: Dutch Vital Infrastructure granular overview */}
         {activeTab === 'NL_VITALE_INFRA' && (
           <div className="space-y-6">
-            <NcscStatusBoard />
+            <NcscStatusBoard onOpenCwnPortal={() => setActiveTab('NCSC_CWN_MAATREGELEN')} />
             <DutchVitalInfraTracker />
           </div>
         )}

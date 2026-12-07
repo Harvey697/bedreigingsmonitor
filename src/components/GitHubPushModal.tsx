@@ -441,7 +441,7 @@ export const GitHubPushModal: React.FC<GitHubPushModalProps> = ({
                       Download index.html (1 bestand)
                     </div>
                     <p className="text-xs text-slate-600 mt-0.5 leading-snug">
-                      Complete losse webpagina-versie (geen ZIP). Geschikt voor Mijndomein of een statische repo zonder package.json.
+                      Complete losse webpagina-versie (geen ZIP). Sleep bij GitHub/Vercel óók de nieuwste <code className="px-1 bg-slate-100 rounded">vercel.json</code> mee (of gebruik Optie 1), anders bouwt Vercel nog je oude <code className="px-1 bg-slate-100 rounded">src/</code> map!
                     </p>
                   </div>
                 </div>

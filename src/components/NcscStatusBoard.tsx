@@ -154,7 +154,11 @@ const NCSC_ADVISORIES: NcscAdvisoryItem[] = [
   },
 ];
 
-export const NcscStatusBoard: React.FC = () => {
+interface NcscStatusBoardProps {
+  onOpenCwnPortal?: () => void;
+}
+
+export const NcscStatusBoard: React.FC<NcscStatusBoardProps> = ({ onOpenCwnPortal }) => {
   const [selectedAdvisoryId, setSelectedAdvisoryId] = useState<string>(NCSC_ADVISORIES[0].id);
 
   const activeAdvisory = useMemo(() => {
@@ -283,6 +287,17 @@ export const NcscStatusBoard: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap shrink-0">
+          {onOpenCwnPortal && (
+            <button
+              type="button"
+              onClick={onOpenCwnPortal}
+              className="min-h-[38px] px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
+            >
+              <ShieldCheck className="w-4 h-4" />
+              <span>NCSC CWN &amp; Maatregelen</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => setShowGithubHub(!showGithubHub)}
