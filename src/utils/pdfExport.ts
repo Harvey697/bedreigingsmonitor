@@ -14,7 +14,67 @@ export interface PdfExportOptions {
 }
 
 /**
+ * Normalizes Unicode characters that jsPDF's standard Helvetica (WinAnsi / cp1252)
+ * font cannot encode, preventing missing glyphs or garbled characters.
+ */
+function sanitizePdfText(raw: unknown): string {
+  if (raw === null || raw === undefined) return '';
+  let text = String(raw);
+
+  // Replace common symbols outside Windows-1252 with clean ASCII equivalents
+  const replacements: Array<[RegExp, string]> = [
+    [/[\u2192\u2794\u279C\u27A1]/g, '->'],
+    [/\u2190/g, '<-'],
+    [/\u2194/g, '<->'],
+    [/[\u25B8\u25BA\u2023]/g, '>'],
+    [/[\u2713\u2714\u2705]/g, '[v]'],
+    [/[\u2717\u2718\u274C]/g, '[x]'],
+    [/\u2265/g, '>='],
+    [/\u2264/g, '<='],
+    [/\u2260/g, '!='],
+    [/\u2248/g, '~'],
+    [/[\u201C\u201D]/g, '"'],
+    [/[\u2018\u2019]/g, "'"],
+    [/\u2026/g, '...'],
+    [/\u00A0/g, ' '],
+    [/[\u200B-\u200D\uFEFF]/g, ''],
+  ];
+
+  for (const [pattern, target] of replacements) {
+    text = text.replace(pattern, target);
+  }
+
+  // Keep ASCII, newlines, Windows-1252 punctuation (€, •, –, —, etc.), and Latin-1 Supplement (0xA0-0xFF)
+  const winAnsiSafeExtras = new Set([0x20AC, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0x017D, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014, 0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0x017E, 0x0178]);
+
+  let out = '';
+  for (const ch of text) {
+    const code = ch.codePointAt(0) ?? 0;
+    if (
+      code === 0x0A ||
+      code === 0x0D ||
+      (code >= 0x20 && code <= 0x7E) ||
+      (code >= 0xA0 && code <= 0xFF) ||
+      winAnsiSafeExtras.has(code)
+    ) {
+      out += ch;
+    } else if (code === 0x09) {
+      out += ' ';
+    }
+  }
+
+  // Collapse multiple spaces on individual lines while keeping paragraph breaks
+  return out
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .map((line) => line.replace(/ {2,}/g, ' ').trimEnd())
+    .join('\n')
+    .trim();
+}
+
+/**
  * Generates an executive-grade CTI Briefing PDF Document using jsPDF
+ * with automatic A4 pagination and full multi-line text wrapping (no clipped text).
  */
 export function generateThreatAnalysisPdf(
   summaryData: ExecutiveSummaryData,
@@ -31,10 +91,22 @@ export function generateThreatAnalysisPdf(
   const pageHeight = doc.internal.pageSize.getHeight(); // 297mm
   const margin = 14;
   const contentWidth = pageWidth - margin * 2; // 182mm
+  const topContentY = 19;
+  const bottomLimitY = pageHeight - 17; // 280mm (footer starts at 286mm)
 
-  const orgName = options.organizationName?.trim() || 'NATIONALE VEILIGHEID & CTI COMMISSIE';
+  const orgName = sanitizePdfText(options.organizationName?.trim() || 'NATIONALE VEILIGHEID & CTI COMMISSIE');
   const classification = options.classification || 'TLP:AMBER';
-  const author = options.authorName?.trim() || 'NCSC Cyber Threat Intelligence Monitor';
+  const author = sanitizePdfText(options.authorName?.trim() || 'NCSC Cyber Threat Intelligence Monitor');
+
+  const includeSectorBreakdown = options.includeSectorBreakdown !== false;
+  const includeRecommendations = options.includeRecommendations !== false;
+  const includeLiveIncidents = options.includeLiveIncidents !== false;
+  const activeSectorFilter = options.filterSector && options.filterSector !== 'ALL' ? options.filterSector : null;
+
+  const filteredThreats = activeSectorFilter
+    ? threats.filter((t) => t.targetSector === activeSectorFilter)
+    : threats;
+
   const dateFormatted = new Date().toLocaleDateString('nl-NL', {
     day: '2-digit',
     month: 'long',
@@ -60,343 +132,668 @@ export function generateThreatAnalysisPdf(
     BEPERKT: [16, 185, 129],    // Emerald-500
   };
 
-  let cursorY = margin;
+  let cursorY = topContentY;
 
-  const renderHeader = (pageNumber: number, totalPages: number) => {
-    // Header bar background
+  const addNewPage = () => {
+    doc.addPage();
+    cursorY = topContentY;
+  };
+
+  const ensureSpace = (neededHeight: number): boolean => {
+    if (cursorY + neededHeight > bottomLimitY && cursorY > topContentY + 2) {
+      addNewPage();
+      return true;
+    }
+    return false;
+  };
+
+  const renderSectionHeading = (title: string, fontSize = 11) => {
+    ensureSpace(14);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(fontSize);
+    doc.setTextColor(15, 23, 42);
+    const lines = doc.splitTextToSize(sanitizePdfText(title), contentWidth);
+    for (const line of lines) {
+      ensureSpace(6);
+      doc.text(line, margin, cursorY);
+      cursorY += 5;
+    }
+    cursorY += 1;
+  };
+
+  const renderParagraphLines = (
+    text: string,
+    x: number,
+    maxWidth: number,
+    lineHeight: number,
+    fontSize: number,
+    color: [number, number, number],
+    fontStyle: 'normal' | 'bold' = 'normal'
+  ) => {
+    doc.setFont('helvetica', fontStyle);
+    doc.setFontSize(fontSize);
+    doc.setTextColor(color[0], color[1], color[2]);
+
+    const paragraphs = sanitizePdfText(text).split(/\n+/);
+    paragraphs.forEach((para, idx) => {
+      if (!para.trim()) return;
+      const lines = doc.splitTextToSize(para, maxWidth) as string[];
+      for (const line of lines) {
+        ensureSpace(lineHeight + 1);
+        doc.setFont('helvetica', fontStyle);
+        doc.setFontSize(fontSize);
+        doc.setTextColor(color[0], color[1], color[2]);
+        doc.text(line, x, cursorY);
+        cursorY += lineHeight;
+      }
+      if (idx < paragraphs.length - 1) {
+        cursorY += 2;
+      }
+    });
+  };
+
+  const renderHeader = () => {
     doc.setFillColor(15, 23, 42); // Slate-900
     doc.rect(0, 0, pageWidth, 12, 'F');
 
-    // Classification banner badge
+    // Classification banner badge (auto width)
     const tlp = tlpColors[classification] || tlpColors['TLP:AMBER'];
-    doc.setFillColor(tlp.bg[0], tlp.bg[1], tlp.bg[2]);
-    doc.roundedRect(margin, 2.5, 34, 7, 1.5, 1.5, 'F');
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8);
+    doc.setFontSize(7.5);
+    const badgeW = Math.max(24, doc.getTextWidth(classification) + 7);
+    doc.setFillColor(tlp.bg[0], tlp.bg[1], tlp.bg[2]);
+    doc.roundedRect(margin, 2.5, badgeW, 7, 1.5, 1.5, 'F');
     doc.setTextColor(tlp.text[0], tlp.text[1], tlp.text[2]);
-    doc.text(classification, margin + 4, 7);
+    doc.text(classification, margin + 3.5, 7.2);
 
     // Document Title
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8);
     doc.setTextColor(248, 250, 252);
-    doc.text('DIRECTIE BRIEFING | BEDREIGINGSMONITOR NL', margin + 38, 7);
+    doc.text('DIRECTIE BRIEFING | BEDREIGINGSMONITOR NL', margin + badgeW + 4, 7.2);
 
-    // Date & Page in header
+    // Date & Time right-aligned cleanly within margin
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.5);
     doc.setTextColor(148, 163, 184);
-    doc.text(`${dateFormatted} ${timeFormatted}`, pageWidth - margin - 35, 7);
+    doc.text(sanitizePdfText(`${dateFormatted} ${timeFormatted}`), pageWidth - margin, 7.2, {
+      align: 'right',
+    });
   };
 
   const renderFooter = (pageNumber: number, totalPages: number) => {
-    // Bottom border line
     doc.setDrawColor(226, 232, 240);
     doc.setLineWidth(0.3);
     doc.line(margin, pageHeight - 11, pageWidth - margin, pageHeight - 11);
 
+    const pageStr = `Pagina ${pageNumber} van ${totalPages}`;
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7);
     doc.setTextColor(100, 116, 139);
-    doc.text(
-      `Vertrouwelijk CTI Document • ${orgName} • Opgesteld door ${author}`,
-      margin,
-      pageHeight - 6
-    );
-
-    const pageStr = `Pagina ${pageNumber} van ${totalPages}`;
     const pageStrWidth = doc.getTextWidth(pageStr);
-    doc.text(pageStr, pageWidth - margin - pageStrWidth, pageHeight - 6);
+    doc.text(pageStr, pageWidth - margin, pageHeight - 6, { align: 'right' });
+
+    const maxFooterLeftW = contentWidth - pageStrWidth - 6;
+    const footerRaw = `Vertrouwelijk CTI Document • ${orgName} • Opgesteld door ${author}`;
+    const footerLines = doc.splitTextToSize(sanitizePdfText(footerRaw), maxFooterLeftW) as string[];
+    doc.text(footerLines[0] || '', margin, pageHeight - 6);
   };
 
   // --- PAGE 1: EXECUTIVE OVERVIEW ---
-  renderHeader(1, 2);
   cursorY = 20;
 
   // Title block
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(18);
-  doc.setTextColor(15, 23, 42); // slate-900
-  doc.text('Cyber Threat Intelligence Executive Briefing', margin, cursorY);
-  cursorY += 6;
+  doc.setFontSize(17);
+  doc.setTextColor(15, 23, 42);
+  const mainTitleLines = doc.splitTextToSize('Cyber Threat Intelligence Executive Briefing', contentWidth) as string[];
+  for (const line of mainTitleLines) {
+    doc.text(line, margin, cursorY);
+    cursorY += 6.5;
+  }
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9.5);
   doc.setTextColor(71, 85, 105);
-  doc.text(`Situatieoverzicht vitale infrastructuur & digitale soevereiniteit Nederland`, margin, cursorY);
-  cursorY += 8;
+  const subTitleText = activeSectorFilter
+    ? `Situatieoverzicht vitale infrastructuur Nederland (Sectorfilter: ${activeSectorFilter})`
+    : 'Situatieoverzicht vitale infrastructuur & digitale soevereiniteit Nederland';
+  const subTitleLines = doc.splitTextToSize(sanitizePdfText(subTitleText), contentWidth) as string[];
+  for (const line of subTitleLines) {
+    doc.text(line, margin, cursorY);
+    cursorY += 4.5;
+  }
+  cursorY += 3;
 
-  // Threat Level Alert Box
+  // Threat Level Alert Box (Dynamic height)
   const tlColor = threatLevelColors[summaryData.threatLevel] || threatLevelColors.KRITIEK;
-  doc.setFillColor(248, 250, 252); // slate-50
+  const badgeText = sanitizePdfText(`DREIGINGSNIVEAU: ${summaryData.threatLevel}`);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8);
+  const alertBadgeW = Math.max(50, doc.getTextWidth(badgeText) + 8);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9.5);
+  const alertTitleLines = doc.splitTextToSize(sanitizePdfText(summaryData.summaryTitle), contentWidth - 14) as string[];
+
+  const vitalCount = filteredThreats.filter((t) => t.isDutchVitalInfra).length;
+  const criticalCount = filteredThreats.filter((t) => t.severity === 'KRITIEK').length;
+  const alertMetaText = sanitizePdfText(
+    `Actieve dreigingen geanalyseerd: ${filteredThreats.length} (${criticalCount} kritiek) | Directe impact vitale infra NL: ${vitalCount} entiteiten`
+  );
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  const alertMetaLines = doc.splitTextToSize(alertMetaText, contentWidth - 14) as string[];
+
+  const alertBoxH = 14 + alertTitleLines.length * 4.6 + alertMetaLines.length * 4 + 3;
+  ensureSpace(alertBoxH + 4);
+
+  doc.setFillColor(248, 250, 252);
   doc.setDrawColor(226, 232, 240);
   doc.setLineWidth(0.4);
-  doc.roundedRect(margin, cursorY, contentWidth, 26, 2, 2, 'FD');
+  doc.roundedRect(margin, cursorY, contentWidth, alertBoxH, 2, 2, 'FD');
 
-  // Threat Level left accent bar
   doc.setFillColor(tlColor[0], tlColor[1], tlColor[2]);
-  doc.rect(margin, cursorY, 4, 26, 'F');
+  doc.rect(margin, cursorY, 4, alertBoxH, 'F');
 
   // Badge in Box
   doc.setFillColor(tlColor[0], tlColor[1], tlColor[2]);
-  doc.roundedRect(margin + 8, cursorY + 4, 52, 6, 1, 1, 'F');
+  doc.roundedRect(margin + 8, cursorY + 4, alertBadgeW, 6, 1, 1, 'F');
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8);
   doc.setTextColor(255, 255, 255);
-  doc.text(`DREIGINGSNIVEAU: ${summaryData.threatLevel}`, margin + 11, cursorY + 8.2);
+  doc.text(badgeText, margin + 12, cursorY + 8.1);
 
   // Score text
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(11);
+  doc.setFontSize(10.5);
   doc.setTextColor(15, 23, 42);
-  doc.text(`Score: ${summaryData.threatLevelScore}/100`, margin + 64, cursorY + 8.5);
+  doc.text(`Score: ${summaryData.threatLevelScore}/100`, margin + 8 + alertBadgeW + 4, cursorY + 8.3);
 
-  // Subtitle
+  // Alert Subtitle (full wrapped)
+  let boxY = cursorY + 15;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9.5);
   doc.setTextColor(30, 41, 59);
-  doc.text(summaryData.summaryTitle, margin + 8, cursorY + 16);
+  for (const line of alertTitleLines) {
+    doc.text(line, margin + 8, boxY);
+    boxY += 4.6;
+  }
 
-  // Target count & vitale infra metric
-  const vitalCount = threats.filter((t) => t.isDutchVitalInfra).length;
+  // Alert Meta (full wrapped)
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
   doc.setTextColor(100, 116, 139);
-  doc.text(
-    `Actieve dreigingen geanalyseerd: ${threats.length} | Directe impact vitale infra NL: ${vitalCount} entiteiten`,
-    margin + 8,
-    cursorY + 22
+  for (const line of alertMetaLines) {
+    doc.text(line, margin + 8, boxY + 0.5);
+    boxY += 4;
+  }
+
+  cursorY += alertBoxH + 7;
+
+  // SECTION 1: Executive Briefing Text (Full multi-paragraph with automatic page break)
+  renderSectionHeading('1. Directiesamenvatting & Dreigingsanalyse');
+  renderParagraphLines(
+    summaryData.executiveBriefing,
+    margin,
+    contentWidth,
+    4.2,
+    8.5,
+    [51, 65, 85],
+    'normal'
   );
-
-  cursorY += 32;
-
-  // SECTION: Executive Briefing Text
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(11);
-  doc.setTextColor(15, 23, 42);
-  doc.text('1. Directiesamenvatting & Dreigingsanalyse', margin, cursorY);
   cursorY += 5;
 
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.5);
-  doc.setTextColor(51, 65, 85);
+  // SECTION 2: Kritieke Doelwitten & Dreigingsactoren (Full wrapped two-column cards)
+  renderSectionHeading('2. Kritieke Doelwitten & Dreigingsactoren');
 
-  const splitBriefing = doc.splitTextToSize(summaryData.executiveBriefing, contentWidth);
-  doc.text(splitBriefing, margin, cursorY);
-  cursorY += splitBriefing.length * 4.2 + 6;
-
-  // SECTION: Kritieke Doelwitten & Actoren
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(11);
-  doc.setTextColor(15, 23, 42);
-  doc.text('2. Kritieke Doelwitten & Dreigingsactoren', margin, cursorY);
-  cursorY += 5;
-
-  // Render 2 columns
-  const colW = (contentWidth - 6) / 2;
-
-  // Column Left: Targets
-  doc.setFillColor(241, 245, 249);
-  doc.rect(margin, cursorY, colW, 40, 'F');
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8.5);
-  doc.setTextColor(15, 23, 42);
-  doc.text('Geraakte Doelwitten & Systemen:', margin + 4, cursorY + 6);
+  const colW = (contentWidth - 6) / 2; // 88mm each
+  const colInnerW = colW - 9; // 79mm text width
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
-  doc.setTextColor(51, 65, 85);
-  let targetY = cursorY + 12;
-  summaryData.criticalTargets.slice(0, 5).forEach((target) => {
-    doc.text(`• ${target}`, margin + 5, targetY);
-    targetY += 5;
-  });
-
-  // Column Right: Threat Actors
-  doc.setFillColor(241, 245, 249);
-  doc.rect(margin + colW + 6, cursorY, colW, 40, 'F');
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8.5);
-  doc.setTextColor(15, 23, 42);
-  doc.text('Geobserveerde Actoren:', margin + colW + 10, cursorY + 6);
-
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
-  let actorY = cursorY + 12;
-  summaryData.activeActors.slice(0, 4).forEach((actor) => {
-    doc.setTextColor(15, 23, 42);
-    doc.setFont('helvetica', 'bold');
-    doc.text(`• ${actor.name}`, margin + colW + 10, actorY);
-    doc.setFont('helvetica', 'normal');
-    doc.setTextColor(100, 116, 139);
-    doc.text(` (${actor.origin} - ${actor.threatType})`, margin + colW + 10 + doc.getTextWidth(`• ${actor.name} `), actorY);
-    actorY += 5.5;
-  });
-
-  cursorY += 46;
-
-  // SECTION: Top Aanvalsvectoren
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(11);
-  doc.setTextColor(15, 23, 42);
-  doc.text('3. Waargenomen Aanvalsvectoren & TTPs', margin, cursorY);
-  cursorY += 5;
-
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
-  doc.setTextColor(51, 65, 85);
-  summaryData.topAttackVectors.slice(0, 4).forEach((vector) => {
-    doc.text(`▸ ${vector}`, margin + 3, cursorY);
-    cursorY += 4.5;
-  });
-
-  cursorY += 6;
-
-  // Strategic Recommendations box on page 1
-  doc.setFillColor(238, 242, 255); // Indigo-50
-  doc.setDrawColor(199, 210, 254);
-  doc.setLineWidth(0.3);
-  doc.roundedRect(margin, cursorY, contentWidth, 38, 2, 2, 'FD');
-
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9.5);
-  doc.setTextColor(49, 46, 129); // Indigo-900
-  doc.text('4. Strategische & Directie Maatregelen (Prioriteit NCSC-NL):', margin + 5, cursorY + 6);
-
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
-  doc.setTextColor(30, 41, 59);
-  let recY = cursorY + 12;
-  summaryData.strategicRecommendations.slice(0, 4).forEach((rec) => {
-    const splitRec = doc.splitTextToSize(`✓  ${rec}`, contentWidth - 10);
-    doc.text(splitRec, margin + 5, recY);
-    recY += splitRec.length * 4 + 1.5;
-  });
-
-  renderFooter(1, 2);
-
-  // --- PAGE 2: SECTOR MATRIX & ACTIEVE INCIDENTEN ---
-  doc.addPage();
-  renderHeader(2, 2);
-  cursorY = 20;
-
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(13);
-  doc.setTextColor(15, 23, 42);
-  doc.text('5. Sectoranalyse Vitale Infrastructuur Nederland', margin, cursorY);
-  cursorY += 6;
-
-  // Table header
-  doc.setFillColor(30, 41, 59); // Slate-800
-  doc.rect(margin, cursorY, contentWidth, 7, 'F');
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8);
-  doc.setTextColor(255, 255, 255);
-  doc.text('SECTOR / DOMEIN', margin + 4, cursorY + 5);
-  doc.text('RISICONIVEAU', margin + 65, cursorY + 5);
-  doc.text('DETAILS & DREIGINGSMANIFESTATIE', margin + 98, cursorY + 5);
-  cursorY += 7;
-
-  // Sector Rows
-  summaryData.vitalSectorRisks.slice(0, 8).forEach((sec, idx) => {
-    const rowBg = idx % 2 === 0 ? 255 : 248;
-    doc.setFillColor(rowBg, rowBg, rowBg);
-    doc.rect(margin, cursorY, contentWidth, 9, 'F');
-
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(7.5);
-    doc.setTextColor(15, 23, 42);
-    doc.text(sec.sector, margin + 4, cursorY + 6);
-
-    // Risk badge
-    const badgeColor =
-      sec.riskLevel === 'KRITIEK'
-        ? [225, 29, 72]
-        : sec.riskLevel === 'HOOG'
-        ? [234, 88, 12]
-        : [217, 119, 6];
-    doc.setFillColor(badgeColor[0], badgeColor[1], badgeColor[2]);
-    doc.roundedRect(margin + 65, cursorY + 2, 26, 5, 1, 1, 'F');
-    doc.setTextColor(255, 255, 255);
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(6.5);
-    doc.text(sec.riskLevel, margin + 67, cursorY + 5.5);
-
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7);
-    doc.setTextColor(51, 65, 85);
-    const detailTruncated = doc.splitTextToSize(sec.details, contentWidth - 102);
-    doc.text(detailTruncated[0] || '', margin + 98, cursorY + 6);
-
-    cursorY += 9;
-  });
-
-  cursorY += 8;
-
-  // SECTION: Live Incidenten Snapshot
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(11);
-  doc.setTextColor(15, 23, 42);
-  doc.text('6. Live Dreigingslogboek & Forensische Details (Selectie)', margin, cursorY);
-  cursorY += 5;
-
-  // Incident list
-  threats.slice(0, 4).forEach((threat) => {
-    doc.setFillColor(248, 250, 252);
-    doc.setDrawColor(226, 232, 240);
-    doc.roundedRect(margin, cursorY, contentWidth, 18, 1.5, 1.5, 'FD');
-
-    // Title & Actor
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8);
-    doc.setTextColor(15, 23, 42);
-    doc.text(threat.title, margin + 4, cursorY + 5);
-
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(7);
-    doc.setTextColor(225, 29, 72);
-    doc.text(threat.severity, pageWidth - margin - 25, cursorY + 5);
-
-    // Sub info
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7);
-    doc.setTextColor(71, 85, 105);
-    doc.text(
-      `Actor: ${threat.threatActor} (${threat.originCountry}) • Doel: ${threat.targetVictim} • Locatie: ${threat.targetLocation}`,
-      margin + 4,
-      cursorY + 10
+  const targetItemsWrapped = summaryData.criticalTargets.slice(0, 6).map((target) =>
+    doc.splitTextToSize(sanitizePdfText(`• ${target}`), colInnerW) as string[]
+  );
+  const actorItemsWrapped = summaryData.activeActors.slice(0, 5).map((actor) => {
+    const actorText = sanitizePdfText(
+      `• ${actor.name} (${actor.origin} - ${actor.threatType}${actor.targetImpact ? `; focus: ${actor.targetImpact}` : ''})`
     );
-
-    // Description
-    const descShort = doc.splitTextToSize(threat.description, contentWidth - 8);
-    doc.setFontSize(6.8);
-    doc.setTextColor(100, 116, 139);
-    doc.text(descShort[0] || '', margin + 4, cursorY + 15);
-
-    cursorY += 21;
+    return doc.splitTextToSize(actorText, colInnerW) as string[];
   });
 
-  // Verification & Sign-off stamp box
+  const targetLineCount = targetItemsWrapped.reduce((acc, lines) => acc + lines.length, 0);
+  const actorLineCount = actorItemsWrapped.reduce((acc, lines) => acc + lines.length, 0);
+  const leftH = 11 + targetLineCount * 3.8 + Math.max(0, targetItemsWrapped.length - 1) * 1.4 + 3;
+  const rightH = 11 + actorLineCount * 3.8 + Math.max(0, actorItemsWrapped.length - 1) * 1.4 + 3;
+  const twoColH = Math.max(36, leftH, rightH);
+
+  if (twoColH <= bottomLimitY - topContentY) {
+    ensureSpace(twoColH + 6);
+
+    // Column Left: Targets
+    doc.setFillColor(241, 245, 249);
+    doc.roundedRect(margin, cursorY, colW, twoColH, 1.5, 1.5, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
+    doc.setTextColor(15, 23, 42);
+    doc.text('Geraakte Doelwitten & Systemen:', margin + 4, cursorY + 6);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.8);
+    doc.setTextColor(51, 65, 85);
+    let targetY = cursorY + 11.5;
+    for (const lines of targetItemsWrapped) {
+      for (const line of lines) {
+        doc.text(line, margin + 4.5, targetY);
+        targetY += 3.8;
+      }
+      targetY += 1.4;
+    }
+
+    // Column Right: Threat Actors
+    const rightColX = margin + colW + 6;
+    doc.setFillColor(241, 245, 249);
+    doc.roundedRect(rightColX, cursorY, colW, twoColH, 1.5, 1.5, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
+    doc.setTextColor(15, 23, 42);
+    doc.text('Geobserveerde Actoren:', rightColX + 4, cursorY + 6);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.8);
+    doc.setTextColor(51, 65, 85);
+    let actorY = cursorY + 11.5;
+    for (const lines of actorItemsWrapped) {
+      for (const line of lines) {
+        doc.text(line, rightColX + 4.5, actorY);
+        actorY += 3.8;
+      }
+      actorY += 1.4;
+    }
+
+    cursorY += twoColH + 6;
+  } else {
+    // Fallback if ever taller than a full page: render stacked cleanly
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
+    doc.setTextColor(15, 23, 42);
+    doc.text('Geraakte Doelwitten & Systemen:', margin, cursorY);
+    cursorY += 4.5;
+    for (const t of summaryData.criticalTargets) {
+      renderParagraphLines(`• ${t}`, margin + 2, contentWidth - 4, 4, 8, [51, 65, 85]);
+      cursorY += 1;
+    }
+    cursorY += 3;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
+    doc.setTextColor(15, 23, 42);
+    ensureSpace(8);
+    doc.text('Geobserveerde Actoren:', margin, cursorY);
+    cursorY += 4.5;
+    for (const actor of summaryData.activeActors) {
+      renderParagraphLines(
+        `• ${actor.name} (${actor.origin} - ${actor.threatType}${actor.targetImpact ? `; focus: ${actor.targetImpact}` : ''})`,
+        margin + 2,
+        contentWidth - 4,
+        4,
+        8,
+        [51, 65, 85]
+      );
+      cursorY += 1;
+    }
+    cursorY += 4;
+  }
+
+  // SECTION 3: Top Aanvalsvectoren (Full wrapped lines)
+  renderSectionHeading('3. Waargenomen Aanvalsvectoren & TTPs');
+  for (const vector of summaryData.topAttackVectors) {
+    renderParagraphLines(`> ${vector}`, margin + 2, contentWidth - 4, 4, 8, [51, 65, 85]);
+    cursorY += 1;
+  }
+  cursorY += 4;
+
+  // SECTION 4: Strategische & Directie Maatregelen (Dynamic height & page-break safe)
+  if (includeRecommendations && summaryData.strategicRecommendations.length > 0) {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    const wrappedRecs = summaryData.strategicRecommendations.map((rec) =>
+      doc.splitTextToSize(sanitizePdfText(`[v] ${rec}`), contentWidth - 12) as string[]
+    );
+    const totalRecLines = wrappedRecs.reduce((sum, l) => sum + l.length, 0);
+    const recBoxH = 11 + totalRecLines * 4 + Math.max(0, wrappedRecs.length - 1) * 1.6 + 3;
+
+    if (recBoxH <= bottomLimitY - topContentY) {
+      ensureSpace(recBoxH + 5);
+
+      doc.setFillColor(238, 242, 255); // Indigo-50
+      doc.setDrawColor(199, 210, 254);
+      doc.setLineWidth(0.3);
+      doc.roundedRect(margin, cursorY, contentWidth, recBoxH, 2, 2, 'FD');
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9.5);
+      doc.setTextColor(49, 46, 129);
+      doc.text('4. Strategische & Directie Maatregelen (Prioriteit NCSC-NL):', margin + 5, cursorY + 6.5);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8);
+      doc.setTextColor(30, 41, 59);
+      let recY = cursorY + 12;
+      for (const lines of wrappedRecs) {
+        for (const line of lines) {
+          doc.text(line, margin + 5, recY);
+          recY += 4;
+        }
+        recY += 1.6;
+      }
+
+      cursorY += recBoxH + 7;
+    } else {
+      renderSectionHeading('4. Strategische & Directie Maatregelen (Prioriteit NCSC-NL):', 9.5);
+      for (const rec of summaryData.strategicRecommendations) {
+        renderParagraphLines(`[v] ${rec}`, margin + 2, contentWidth - 4, 4, 8, [30, 41, 59]);
+        cursorY += 1.5;
+      }
+      cursorY += 4;
+    }
+  }
+
+  let nextSectionNumber = includeRecommendations ? 5 : 4;
+
+  // SECTION 5: Sectoranalyse Vitale Infrastructuur Nederland (Full wrapped rows, NO truncation!)
+  if (includeSectorBreakdown && summaryData.vitalSectorRisks.length > 0) {
+    // Start sector matrix cleanly; keep on current page if enough room for heading + header + at least 2 rows (~36mm)
+    ensureSpace(36);
+
+    const drawSectorTableHeader = () => {
+      doc.setFillColor(30, 41, 59); // Slate-800
+      doc.rect(margin, cursorY, contentWidth, 7, 'F');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.8);
+      doc.setTextColor(255, 255, 255);
+      doc.text('SECTOR / DOMEIN', margin + 3, cursorY + 4.8);
+      doc.text('RISICONIVEAU', margin + 60, cursorY + 4.8);
+      doc.text('DETAILS & DREIGINGSMANIFESTATIE', margin + 90, cursorY + 4.8);
+      cursorY += 7;
+    };
+
+    renderSectionHeading(`${nextSectionNumber}. Sectoranalyse Vitale Infrastructuur Nederland`, 12);
+    nextSectionNumber += 1;
+    drawSectorTableHeader();
+
+    const sectorColW = 54;
+    const detailColW = contentWidth - 93; // 89mm
+
+    summaryData.vitalSectorRisks.forEach((sec, idx) => {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.5);
+      const sectorLines = doc.splitTextToSize(sanitizePdfText(sec.sector), sectorColW) as string[];
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.3);
+      const detailLines = doc.splitTextToSize(sanitizePdfText(sec.details), detailColW) as string[];
+
+      const maxLines = Math.max(sectorLines.length, detailLines.length);
+      const rowH = Math.max(9.5, maxLines * 3.7 + 4.5);
+
+      if (ensureSpace(rowH)) {
+        drawSectorTableHeader();
+      }
+
+      const rowBg = idx % 2 === 0 ? 255 : 248;
+      doc.setFillColor(rowBg, rowBg, rowBg);
+      doc.rect(margin, cursorY, contentWidth, rowH, 'F');
+      doc.setDrawColor(226, 232, 240);
+      doc.setLineWidth(0.2);
+      doc.line(margin, cursorY + rowH, margin + contentWidth, cursorY + rowH);
+
+      // Sector column (all wrapped lines)
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.5);
+      doc.setTextColor(15, 23, 42);
+      let secY = cursorY + 4.8;
+      for (const line of sectorLines) {
+        doc.text(line, margin + 3, secY);
+        secY += 3.7;
+      }
+
+      // Risk badge
+      const badgeColor =
+        sec.riskLevel === 'KRITIEK'
+          ? [225, 29, 72]
+          : sec.riskLevel === 'HOOG' || sec.riskLevel === 'VERHOOGD'
+          ? [234, 88, 12]
+          : [217, 119, 6];
+      doc.setFillColor(badgeColor[0], badgeColor[1], badgeColor[2]);
+      doc.roundedRect(margin + 60, cursorY + 2, 26, 5.2, 1, 1, 'F');
+      doc.setTextColor(255, 255, 255);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(6.2);
+      doc.text(sanitizePdfText(sec.riskLevel), margin + 73, cursorY + 5.4, { align: 'center' });
+
+      // Details column (ALL wrapped lines, never [0] only!)
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.3);
+      doc.setTextColor(51, 65, 85);
+      let detY = cursorY + 4.8;
+      for (const line of detailLines) {
+        doc.text(line, margin + 90, detY);
+        detY += 3.7;
+      }
+
+      cursorY += rowH;
+    });
+
+    cursorY += 7;
+  }
+
+  // SECTION 6: Live Incidenten & Forensische Details (Full wrapped multi-line cards)
+  if (includeLiveIncidents) {
+    renderSectionHeading(
+      `${nextSectionNumber}. Live Dreigingslogboek & Forensische Details`,
+      12
+    );
+    nextSectionNumber += 1;
+
+    const maxIncidents = activeSectorFilter ? filteredThreats.length : 15;
+    const selectedThreats = filteredThreats.slice(0, maxIncidents);
+
+    if (selectedThreats.length === 0) {
+      renderParagraphLines(
+        'Geen actieve dreigingen gevonden voor het huidige sectorfilter.',
+        margin,
+        contentWidth,
+        4.2,
+        8,
+        [100, 116, 139]
+      );
+      cursorY += 4;
+    } else {
+      for (const threat of selectedThreats) {
+        const cardInnerW = contentWidth - 10;
+
+        // Title wrapped leaving space on the right for the severity badge
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.2);
+        const titleLines = doc.splitTextToSize(sanitizePdfText(threat.title), cardInnerW - 28) as string[];
+
+        // Metadata line(s)
+        const cvePart =
+          threat.iocs?.cves && threat.iocs.cves.length > 0
+            ? ` • CVE: ${threat.iocs.cves.join(', ')}`
+            : '';
+        const metaStr = sanitizePdfText(
+          `Actor: ${threat.threatActor} (${threat.originCountry}) • Sector: ${threat.targetSector} • Doel: ${threat.targetVictim} • Locatie: ${threat.targetLocation}${cvePart}`
+        );
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7);
+        const metaLines = doc.splitTextToSize(metaStr, cardInnerW) as string[];
+
+        // Full description wrapped
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.2);
+        const descLines = doc.splitTextToSize(sanitizePdfText(threat.description), cardInnerW) as string[];
+
+        // Attack vector & optional source report link wrapped
+        const extraParts: string[] = [];
+        if (threat.attackVector) {
+          extraParts.push(`Aanvalsvector: ${threat.attackVector}`);
+        }
+        if (threat.proofSampleUrl) {
+          extraParts.push(`Rapport / Bron: ${threat.proofSampleUrl}`);
+        }
+        const extraStr = sanitizePdfText(extraParts.join(' | '));
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7);
+        const extraLines = extraStr
+          ? (doc.splitTextToSize(extraStr, cardInnerW) as string[])
+          : [];
+
+        const titleH = titleLines.length * 4;
+        const metaH = metaLines.length * 3.5;
+        const descH = descLines.length * 3.6;
+        const extraH = extraLines.length > 0 ? extraLines.length * 3.5 + 1.5 : 0;
+        const cardH = 5 + titleH + 1 + metaH + 1.5 + descH + extraH + 3.5;
+
+        const maxSinglePageCardH = bottomLimitY - topContentY - 2;
+
+        if (cardH <= maxSinglePageCardH) {
+          ensureSpace(cardH + 3);
+
+          const sevColor = threatLevelColors[threat.severity] || [225, 29, 72];
+          doc.setFillColor(248, 250, 252);
+          doc.setDrawColor(226, 232, 240);
+          doc.setLineWidth(0.3);
+          doc.roundedRect(margin, cursorY, contentWidth, cardH, 1.5, 1.5, 'FD');
+
+          // Left accent stripe
+          doc.setFillColor(sevColor[0], sevColor[1], sevColor[2]);
+          doc.rect(margin, cursorY, 2.5, cardH, 'F');
+
+          // Severity pill top-right
+          const sevText = sanitizePdfText(threat.severity || 'HOOG');
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(6.5);
+          const sevBadgeW = Math.max(18, doc.getTextWidth(sevText) + 6);
+          doc.setFillColor(sevColor[0], sevColor[1], sevColor[2]);
+          doc.roundedRect(pageWidth - margin - sevBadgeW - 3, cursorY + 2.8, sevBadgeW, 4.8, 1, 1, 'F');
+          doc.setTextColor(255, 255, 255);
+          doc.text(sevText, pageWidth - margin - 3 - sevBadgeW / 2, cursorY + 6, { align: 'center' });
+
+          let y = cursorY + 5.8;
+
+          // Title lines
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(8.2);
+          doc.setTextColor(15, 23, 42);
+          for (const line of titleLines) {
+            doc.text(line, margin + 5.5, y);
+            y += 4;
+          }
+          y += 0.8;
+
+          // Meta lines
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(7);
+          doc.setTextColor(71, 85, 105);
+          for (const line of metaLines) {
+            doc.text(line, margin + 5.5, y);
+            y += 3.5;
+          }
+          y += 1.5;
+
+          // Full Description lines
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(7.2);
+          doc.setTextColor(51, 65, 85);
+          for (const line of descLines) {
+            doc.text(line, margin + 5.5, y);
+            y += 3.6;
+          }
+
+          // Attack vector / source link lines
+          if (extraLines.length > 0) {
+            y += 1.5;
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(7);
+            doc.setTextColor(30, 64, 175);
+            for (const line of extraLines) {
+              doc.text(line, margin + 5.5, y);
+              y += 3.5;
+            }
+          }
+
+          cursorY += cardH + 3;
+        } else {
+          // Very long incident card (>1 full page): paginate line by line without clipping
+          ensureSpace(22);
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(8.5);
+          doc.setTextColor(15, 23, 42);
+          for (const line of titleLines) {
+            ensureSpace(5);
+            doc.text(`${line} [${sanitizePdfText(threat.severity)}]`, margin + 2, cursorY);
+            cursorY += 4.2;
+          }
+          renderParagraphLines(metaStr, margin + 2, cardInnerW, 3.6, 7.2, [71, 85, 105]);
+          cursorY += 1;
+          renderParagraphLines(threat.description, margin + 2, cardInnerW, 3.8, 7.4, [51, 65, 85]);
+          if (extraStr) {
+            cursorY += 1;
+            renderParagraphLines(extraStr, margin + 2, cardInnerW, 3.6, 7.2, [30, 64, 175], 'bold');
+          }
+          cursorY += 4;
+        }
+      }
+
+      if (filteredThreats.length > selectedThreats.length) {
+        renderParagraphLines(
+          `Getoond: ${selectedThreats.length} van ${filteredThreats.length} actieve dreigingen. Overige ${filteredThreats.length - selectedThreats.length} meldingen zijn in te zien op het live dashboard van Bedreigingsmonitor.nl.`,
+          margin,
+          contentWidth,
+          3.8,
+          7.3,
+          [100, 116, 139]
+        );
+        cursorY += 3;
+      }
+    }
+  }
+
+  // Verification & Sign-off stamp box (always kept intact on current or next page)
+  ensureSpace(24);
   cursorY += 2;
   doc.setFillColor(241, 245, 249);
   doc.setDrawColor(203, 213, 225);
-  doc.roundedRect(margin, cursorY, contentWidth, 22, 1.5, 1.5, 'FD');
+  doc.roundedRect(margin, cursorY, contentWidth, 20, 1.5, 1.5, 'FD');
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8);
   doc.setTextColor(30, 41, 59);
-  doc.text('Authenticatie & Verificatie:', margin + 4, cursorY + 5);
+  doc.text('Authenticatie & Verificatie:', margin + 4, cursorY + 5.5);
 
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7);
-  doc.setTextColor(71, 85, 105);
-  doc.text(
-    `Gegenereerd via NCSC-NL Bedreigingsmonitor Realtime Intelligence Engine.\nDocument ID: CTI-NL-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 900000)} | TLP-classificatie strikt handhaven volgens beleid.`,
-    margin + 4,
-    cursorY + 10
+  const docId = `CTI-NL-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 900000)}`;
+  const authNote = sanitizePdfText(
+    `Gegenereerd via NCSC-NL Bedreigingsmonitor Realtime Intelligence Engine.\nDocument ID: ${docId} | Classificatie: ${classification} strikt handhaven volgens beleid.`
   );
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.2);
+  doc.setTextColor(71, 85, 105);
+  const authLines = doc.splitTextToSize(authNote, contentWidth - 8) as string[];
+  let authY = cursorY + 10.5;
+  for (const line of authLines) {
+    doc.text(line, margin + 4, authY);
+    authY += 3.8;
+  }
 
-  renderFooter(2, 2);
+  // Render headers & footers across ALL generated pages with accurate total page count
+  const totalPages = doc.getNumberOfPages();
+  for (let p = 1; p <= totalPages; p++) {
+    doc.setPage(p);
+    renderHeader();
+    renderFooter(p, totalPages);
+  }
 
   return doc;
 }
@@ -423,8 +820,13 @@ export function getDefaultExecutiveSummary(
   threats: ThreatItem[],
   selectedSector?: VitalSectorNL | 'ALL'
 ): ExecutiveSummaryData {
-  const criticalCount = threats.filter((t) => t.severity === 'KRITIEK').length;
-  const vitalCount = threats.filter((t) => t.isDutchVitalInfra).length;
+  const scopedThreats =
+    selectedSector && selectedSector !== 'ALL'
+      ? threats.filter((t) => t.targetSector === selectedSector)
+      : threats;
+
+  const criticalCount = scopedThreats.filter((t) => t.severity === 'KRITIEK').length;
+  const vitalCount = scopedThreats.filter((t) => t.isDutchVitalInfra).length;
 
   let threatLevel: 'KRITIEK' | 'VERHOOGD' | 'AANZIENLIJK' | 'BEPERKT' = 'KRITIEK';
   let threatLevelScore = 88;
@@ -440,15 +842,20 @@ export function getDefaultExecutiveSummary(
     threatLevelScore = 65;
   }
 
-  const targets = Array.from(new Set(threats.map((t) => t.targetVictim))).slice(0, 6);
+  const targets = Array.from(new Set(scopedThreats.map((t) => t.targetVictim))).slice(0, 6);
   const actors = Array.from(
     new Map(
-      threats.map((t) => [
+      scopedThreats.map((t) => [
         t.threatActor,
         {
           name: t.threatActor,
           origin: t.originCountry,
-          threatType: t.threatActorType === 'STAATSGESPONSORD_APT' ? 'Staatsgesponsorde APT' : 'Ransomware Kartel',
+          threatType:
+            t.threatActorType === 'STAATSGESPONSORD_APT'
+              ? 'Staatsgesponsorde APT'
+              : t.threatActorType === 'HACKTIVIST_SYNDICAAT'
+              ? 'Hacktivistisch Collectief'
+              : 'Ransomware Kartel',
           targetImpact: t.targetVictim,
         },
       ])

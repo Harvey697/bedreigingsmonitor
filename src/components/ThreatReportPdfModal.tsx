@@ -243,7 +243,7 @@ export const ThreatReportPdfModal: React.FC<ThreatReportPdfModalProps> = ({
                     {orgName}
                   </span>
                 </div>
-                <span className="text-xs text-slate-600 font-medium">2 Pagina's A4</span>
+                <span className="text-xs text-slate-600 font-medium">Automatische A4-paginering</span>
               </div>
 
               <div className="p-3.5 rounded-lg bg-rose-50 border border-rose-200">
