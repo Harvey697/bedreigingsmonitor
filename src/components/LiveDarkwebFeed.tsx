@@ -17,9 +17,11 @@ import {
   Eye,
   Radio,
   RefreshCw,
+  FileDown,
 } from 'lucide-react';
 import { ThreatItem, ThreatOrigin, VitalSectorNL } from '../types/threat';
 import { VITAL_SECTORS_NL } from '../data/threatData';
+import { downloadSocialSummaryPdf } from '../utils/pdfExport';
 
 interface LiveDarkwebFeedProps {
   threats: ThreatItem[];
@@ -27,6 +29,7 @@ interface LiveDarkwebFeedProps {
   onSelectSector?: (sector: VitalSectorNL | 'ALL') => void;
   onSelectThreatForAi: (threat: ThreatItem) => void;
   onOpenDetailsModal: (threat: ThreatItem) => void;
+  onOpenSocialShare?: (threat: ThreatItem) => void;
   lastLiveSyncTime?: string;
   isSyncingLiveFeeds?: boolean;
   onSyncLiveFeeds?: () => void;
@@ -38,6 +41,7 @@ export const LiveDarkwebFeed: React.FC<LiveDarkwebFeedProps> = ({
   onSelectSector,
   onSelectThreatForAi,
   onOpenDetailsModal,
+  onOpenSocialShare,
   lastLiveSyncTime,
   isSyncingLiveFeeds = false,
   onSyncLiveFeeds,
@@ -791,7 +795,28 @@ export const LiveDarkwebFeed: React.FC<LiveDarkwebFeedProps> = ({
                   )}
                 </div>
 
-                <div className="flex items-center gap-2 w-full sm:w-auto">
+                <div className="flex items-center gap-2 w-full sm:w-auto flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => downloadSocialSummaryPdf(threat)}
+                    className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 min-h-[42px] sm:min-h-[36px] px-3 py-2 sm:py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-900 text-xs font-bold transition-colors border border-indigo-200 cursor-pointer"
+                    title="Download PDF-samenvatting voor LinkedIn & X"
+                  >
+                    <FileDown className="w-3.5 h-3.5 text-indigo-700" />
+                    <span>PDF LinkedIn &amp; X</span>
+                  </button>
+
+                  {onOpenSocialShare && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenSocialShare(threat)}
+                      className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 min-h-[42px] sm:min-h-[36px] px-3 py-2 sm:py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-900 text-xs font-bold transition-colors border border-blue-200 cursor-pointer"
+                      title="Open LinkedIn & X tekst + PDF export"
+                    >
+                      <span>LinkedIn / X</span>
+                    </button>
+                  )}
+
                   <button
                     type="button"
                     onClick={() => onOpenDetailsModal(threat)}

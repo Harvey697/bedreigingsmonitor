@@ -12,8 +12,11 @@ import {
   MapPin,
   CheckCircle2,
   MessageSquare,
+  FileDown,
+  Share2,
 } from 'lucide-react';
 import { ThreatItem } from '../types/threat';
+import { downloadSocialSummaryPdf } from '../utils/pdfExport';
 
 interface ThreatDetailModalProps {
   threat: ThreatItem | null;
@@ -22,6 +25,7 @@ interface ThreatDetailModalProps {
   onOpenAiAnalysis: (threat: ThreatItem) => void;
   onOpenVerification: (threat: ThreatItem) => void;
   onAskQuestion?: (threat: ThreatItem) => void;
+  onOpenSocialShare?: (threat: ThreatItem) => void;
 }
 
 export const ThreatDetailModal: React.FC<ThreatDetailModalProps> = ({
@@ -31,6 +35,7 @@ export const ThreatDetailModal: React.FC<ThreatDetailModalProps> = ({
   onOpenAiAnalysis,
   onOpenVerification,
   onAskQuestion,
+  onOpenSocialShare,
 }) => {
   if (!isOpen || !threat) return null;
 
@@ -260,6 +265,28 @@ export const ThreatDetailModal: React.FC<ThreatDetailModalProps> = ({
               <FileCheck2 className="w-3.5 h-3.5 text-emerald-600" />
               <span>Bekijk Bronnen ({verifiedSourcesCount})</span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => downloadSocialSummaryPdf(threat)}
+              className="flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-900 text-xs font-bold border border-indigo-300 transition-colors min-h-[40px] cursor-pointer"
+              title="Download PDF-samenvatting speciaal opgemaakt voor LinkedIn en X"
+            >
+              <FileDown className="w-3.5 h-3.5 text-indigo-700" />
+              <span>PDF (LinkedIn &amp; X)</span>
+            </button>
+
+            {onOpenSocialShare && (
+              <button
+                type="button"
+                onClick={() => onOpenSocialShare(threat)}
+                className="flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-900 text-xs font-bold border border-blue-300 transition-colors min-h-[40px] cursor-pointer"
+                title="Open kant-en-klare LinkedIn & X teksten + PDF export"
+              >
+                <Share2 className="w-3.5 h-3.5 text-blue-700" />
+                <span>LinkedIn / X</span>
+              </button>
+            )}
 
             {onAskQuestion && (
               <button

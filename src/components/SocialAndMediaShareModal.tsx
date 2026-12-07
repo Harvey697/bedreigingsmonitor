@@ -16,8 +16,10 @@ import {
   Search,
   Sparkles,
   ShieldAlert,
+  FileDown,
 } from 'lucide-react';
 import { ThreatItem } from '../types/threat';
+import { buildSocialPostTexts, downloadSocialSummaryPdf } from '../utils/pdfExport';
 
 export interface SocialAndMediaShareModalProps {
   isOpen: boolean;
@@ -226,7 +228,8 @@ export const SocialAndMediaShareModal: React.FC<SocialAndMediaShareModalProps> =
 
   if (!isOpen) return null;
 
-  const currentUrl = typeof window !== 'undefined' ? window.location.href : 'https://ncsc-monitor.nl';
+  const currentUrl =
+    typeof window !== 'undefined' ? window.location.origin : 'https://bedreigingsmonitor.nl';
 
   // Format share texts
   const shareTitle = threat ? threat.title : customTitle || 'Cyber Threat Intelligence Monitor Nederland';
@@ -234,14 +237,16 @@ export const SocialAndMediaShareModal: React.FC<SocialAndMediaShareModalProps> =
   const shareActor = threat ? `${threat.threatActor} [${threat.originCountry}]` : 'Geavanceerde Dreigingsactoren';
   const shareSeverity = threat ? threat.severity : 'KRITIEK';
 
+  const generatedPosts = threat ? buildSocialPostTexts(threat, currentUrl) : null;
+
   // LinkedIn text
-  const linkedinText = threat
-    ? `🚨 CTI ALERT: ${threat.title}\n\nDoelwit: ${threat.targetVictim}\nActor: ${threat.threatActor} (${threat.originCountry})\nErnst: ${threat.severity}\n\nDetails: ${threat.description}\n\nBron: Nationale Bedreigingsmonitor Nederland\n#cybersecurity #NCSC #infosec #vitaleinfrastructuur #threatintel #nederland`
-    : `🚨 NATIONAAL VEILIGHEIDSBEELD: ${shareTitle}\n\n${customDescription || 'Actuele dreigingsanalyse vitale infrastructuur Nederland.'}\n\n#cybersecurity #NCSC #vitaleinfra #threatintel #nederland`;
+  const linkedinText = generatedPosts
+    ? generatedPosts.linkedinText
+    : `🚨 NATIONAAL VEILIGHEIDSBEELD: ${shareTitle}\n\n${customDescription || 'Actuele dreigingsanalyse vitale infrastructuur Nederland.'}\n\n🔎 ${currentUrl}\n#cybersecurity #NCSC #vitaleinfra #threatintel #nederland`;
 
   // X (Twitter) text
-  const xText = threat
-    ? `🚨 NL CTI ALERT: ${threat.title.slice(0, 80)}...\n\n🎯 Doel: ${threat.targetVictim}\n⚠️ Ernst: ${threat.severity}\n👤 Actor: ${threat.threatActor}\n\nVolg realtime: ${currentUrl}\n#cybersecurity #NCSC`
+  const xText = generatedPosts
+    ? generatedPosts.xText
     : `🚨 NL Cyber Threat Monitor: ${shareTitle.slice(0, 90)}...\n\nVolg realtime updates: ${currentUrl}\n#cybersecurity #NCSC`;
 
   // Telegram text
@@ -363,6 +368,35 @@ export const SocialAndMediaShareModal: React.FC<SocialAndMediaShareModalProps> =
         <div className="p-4 sm:p-5 overflow-y-auto space-y-4 bg-white">
           {activeTab === 'SOCIALS' ? (
             <div className="space-y-4">
+              {/* LinkedIn & X PDF Briefing Card */}
+              {threat && (
+                <div className="p-4 rounded-xl bg-rose-50/80 border border-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                      <FileDown className="w-4 h-4 text-rose-600 shrink-0" />
+                      <span>PDF-samenvatting voor LinkedIn &amp; X (Direct deelbaar)</span>
+                    </div>
+                    <p className="text-xs text-slate-600 leading-relaxed">
+                      Genereer direct een A4-PDF met samenvatting, impactanalyse, bronlink en kant-en-klare LinkedIn &amp; X-teksten voor deze actuele dreiging.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        downloadSocialSummaryPdf(threat, { platform: 'BOTH', siteUrl: currentUrl });
+                        setCopiedKey('pdf-both');
+                        setTimeout(() => setCopiedKey(null), 2500);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-all shadow-xs min-h-[38px] cursor-pointer"
+                    >
+                      <FileDown className="w-3.5 h-3.5" />
+                      <span>{copiedKey === 'pdf-both' ? 'PDF Gedownload!' : 'Download PDF (LinkedIn & X)'}</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {/* LinkedIn Section */}
               <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -375,6 +409,16 @@ export const SocialAndMediaShareModal: React.FC<SocialAndMediaShareModalProps> =
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
+                    {threat && (
+                      <button
+                        type="button"
+                        onClick={() => downloadSocialSummaryPdf(threat, { platform: 'LINKEDIN', siteUrl: currentUrl })}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-900 text-xs font-bold border border-sky-200 transition-colors min-h-[36px] cursor-pointer"
+                      >
+                        <FileDown className="w-3.5 h-3.5 text-sky-700" />
+                        <span>LinkedIn PDF</span>
+                      </button>
+                    )}
                     <button
                       onClick={() => copyToClipboard(linkedinText, 'linkedin')}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-800 text-xs font-semibold border border-slate-300 transition-colors min-h-[36px] cursor-pointer"
@@ -402,7 +446,7 @@ export const SocialAndMediaShareModal: React.FC<SocialAndMediaShareModalProps> =
                     </a>
                   </div>
                 </div>
-                <div className="bg-white p-3.5 rounded-lg border border-slate-200 text-xs sm:text-sm text-slate-800 font-mono-code whitespace-pre-line line-clamp-3 leading-relaxed">
+                <div className="bg-white p-3.5 rounded-lg border border-slate-200 text-xs sm:text-sm text-slate-800 font-mono-code whitespace-pre-line leading-relaxed">
                   {linkedinText}
                 </div>
               </div>
@@ -419,6 +463,16 @@ export const SocialAndMediaShareModal: React.FC<SocialAndMediaShareModalProps> =
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
+                    {threat && (
+                      <button
+                        type="button"
+                        onClick={() => downloadSocialSummaryPdf(threat, { platform: 'X', siteUrl: currentUrl })}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-900 text-xs font-bold border border-slate-300 transition-colors min-h-[36px] cursor-pointer"
+                      >
+                        <FileDown className="w-3.5 h-3.5 text-slate-700" />
+                        <span>X PDF</span>
+                      </button>
+                    )}
                     <button
                       onClick={() => copyToClipboard(xText, 'x')}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-800 text-xs font-semibold border border-slate-300 transition-colors min-h-[36px] cursor-pointer"

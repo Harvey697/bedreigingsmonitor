@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   ShieldAlert,
   ShieldCheck,
@@ -23,6 +23,8 @@ import {
   RefreshCw,
   Eye,
   Mail,
+  FileDown,
+  Share2,
 } from 'lucide-react';
 import {
   DarkwebChatterItem,
@@ -76,7 +78,8 @@ import { AilNetherlandsIntegration } from './components/AilNetherlandsIntegratio
 import { DutchCyberResilienceHub } from './components/DutchCyberResilienceHub';
 import { NcscCwnMeasuresPortal } from './components/NcscCwnMeasuresPortal';
 import { GitHubPushModal } from './components/GitHubPushModal';
-import { getDefaultExecutiveSummary } from './utils/pdfExport';
+import { SocialAndMediaShareModal } from './components/SocialAndMediaShareModal';
+import { getDefaultExecutiveSummary, downloadSocialSummaryPdf } from './utils/pdfExport';
 
 type ActiveViewTab =
   | 'HOME_OVERZICHT'
@@ -173,9 +176,39 @@ export default function App() {
   const [unreadFeedbackCount, setUnreadFeedbackCount] = useState<number>(1);
   const [isSeoModalOpen, setIsSeoModalOpen] = useState<boolean>(false);
   const [copiedSeoItem, setCopiedSeoItem] = useState<string | null>(null);
+  const [socialShareThreat, setSocialShareThreat] = useState<ThreatItem | null>(null);
+  const [activeSocialPdfThreat, setActiveSocialPdfThreat] = useState<ThreatItem | null>(() => {
+    const initial = normalizeThreatsToCurrentDate(INITIAL_THREATS);
+    return initial[0] || null;
+  });
+  const [recentAutoPdfAlerts, setRecentAutoPdfAlerts] = useState<ThreatItem[]>(() => {
+    const initial = normalizeThreatsToCurrentDate(INITIAL_THREATS);
+    return initial.slice(0, 3);
+  });
+  const [autoDownloadSocialPdf, setAutoDownloadSocialPdf] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('bm_auto_download_social_pdf_v1') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const autoDownloadSocialPdfRef = useRef<boolean>(autoDownloadSocialPdf);
+  useEffect(() => {
+    autoDownloadSocialPdfRef.current = autoDownloadSocialPdf;
+    try {
+      localStorage.setItem('bm_auto_download_social_pdf_v1', String(autoDownloadSocialPdf));
+    } catch {
+      // ignore
+    }
+  }, [autoDownloadSocialPdf]);
+
+  const seenAlertIdsRef = useRef<Set<string>>(
+    new Set(INITIAL_THREATS.map((t) => t.id))
+  );
+  const hasCompletedInitialSyncRef = useRef<boolean>(false);
 
   // Live OSINT & NCSC-NL Real-time Synchronizer (houdt meldingen 24/7 actueel)
-  const handleRunLiveOsintSync = async () => {
+  const handleRunLiveOsintSync = async (isManualOrBackgroundUpdate = true) => {
     setIsSyncingLiveFeeds(true);
     try {
       const result = await syncLiveThreatFeeds();
@@ -193,6 +226,29 @@ export default function App() {
             !t.id.startsWith('live-osint-rss-') &&
             !t.id.startsWith('live-osint-cisa-')
         );
+
+        // Detecteer nieuw binnengekomen actuele dreigingsmeldingen voor LinkedIn & X PDF-samenvatting
+        const newlyDetected = result.liveThreats.filter(
+          (t) => !seenAlertIdsRef.current.has(t.id)
+        );
+        if (newlyDetected.length > 0) {
+          newlyDetected.forEach((t) => seenAlertIdsRef.current.add(t.id));
+          const newestAlert = newlyDetected[0];
+          setActiveSocialPdfThreat(newestAlert);
+          setRecentAutoPdfAlerts((prev) => deduplicateThreats([...newlyDetected, ...prev]).slice(0, 4));
+          if (
+            autoDownloadSocialPdfRef.current &&
+            (hasCompletedInitialSyncRef.current || isManualOrBackgroundUpdate)
+          ) {
+            downloadSocialSummaryPdf(newestAlert);
+          }
+        } else if (!hasCompletedInitialSyncRef.current && freshRealtimeStreams.length > 0) {
+          setActiveSocialPdfThreat(freshRealtimeStreams[0]);
+          setRecentAutoPdfAlerts((prev) =>
+            deduplicateThreats([freshRealtimeStreams[0], ...prev]).slice(0, 4)
+          );
+        }
+
         setLiveOsintThreats(deduplicateThreats(result.liveThreats));
         setThreats((prev) => {
           const simItems = prev.filter((p) => p.id.startsWith('sim-threat-'));
@@ -210,6 +266,7 @@ export default function App() {
           return deduplicateThreats([...freshBase, ...existingLive, ...simItems]);
         });
       }
+      hasCompletedInitialSyncRef.current = true;
       setLastLiveSyncTime(result.syncedAtFormatted);
       if (result.sourcesUsed.length > 0) {
         setLiveSyncSources(result.sourcesUsed);
@@ -225,7 +282,7 @@ export default function App() {
       const now = Date.now();
       if (!force && now - lastTriggeredAt < 10000) return;
       lastTriggeredAt = now;
-      handleRunLiveOsintSync();
+      handleRunLiveOsintSync(!force);
     };
 
     triggerRealtimeSync(true);
@@ -899,6 +956,102 @@ export default function App() {
             {/* ================= PAGINA 1: ACTUELE DREIGINGEN, LIVE OSINT & SAMEN DIGITAAL WEERBAAR ================= */}
             {(homeSubPage === 'PAGE_1_DREIGINGEN_EN_WEERBAARHEID' || homeSubPage === 'ALL_COMBINED') && (
               <>
+            {/* Automatische LinkedIn & X PDF-samenvatting bij actuele dreigingsmelding */}
+            {activeSocialPdfThreat && (
+              <div className="bg-indigo-50/90 border border-indigo-200 rounded-2xl p-4 sm:p-5 shadow-xs space-y-3">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <span className="bg-indigo-700 text-white font-mono-code font-bold px-2.5 py-0.5 rounded-md uppercase">
+                        LINKEDIN &amp; X PDF-SAMENVATTING
+                      </span>
+                      <span className="bg-rose-50 text-rose-800 border border-rose-200 font-mono-code font-bold px-2 py-0.5 rounded-md">
+                        {activeSocialPdfThreat.severity}
+                      </span>
+                      <span className="text-slate-600 font-mono-code">
+                        {activeSocialPdfThreat.attackDate || activeSocialPdfThreat.timestamp}
+                      </span>
+                    </div>
+                    <h3 className="text-sm sm:text-base font-extrabold text-slate-900 leading-snug">
+                      Actuele melding klaar als PDF voor LinkedIn &amp; X:{' '}
+                      <span className="text-indigo-900">
+                        {activeSocialPdfThreat.title.replace(/^\[LIVE[^\]]*\]\s*/i, '')}
+                      </span>
+                    </h3>
+                    <p className="text-xs text-slate-700 leading-relaxed">
+                      Bij iedere nieuwe dreigingsmelding wordt direct een deelbare A4 PDF-samenvatting (incl. LinkedIn- en X-bericht) klaargezet.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setAutoDownloadSocialPdf((v) => !v)}
+                      className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition-colors min-h-[38px] cursor-pointer ${
+                        autoDownloadSocialPdf
+                          ? 'bg-emerald-600 text-white border-emerald-700'
+                          : 'bg-white text-slate-800 border-slate-300 hover:bg-slate-100'
+                      }`}
+                      title="Download automatisch de LinkedIn & X PDF zodra een nieuwe live melding binnenkomt"
+                    >
+                      <span>Auto-download PDF: {autoDownloadSocialPdf ? 'AAN' : 'UIT'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => downloadSocialSummaryPdf(activeSocialPdfThreat)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-bold shadow-xs transition-colors min-h-[38px] cursor-pointer"
+                    >
+                      <FileDown className="w-4 h-4" />
+                      <span>Download PDF (LinkedIn &amp; X)</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setSocialShareThreat(activeSocialPdfThreat)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-900 text-xs font-bold border border-slate-300 transition-colors min-h-[38px] cursor-pointer"
+                    >
+                      <Share2 className="w-3.5 h-3.5 text-blue-700" />
+                      <span>LinkedIn &amp; X Tekst</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setActiveSocialPdfThreat(null)}
+                      aria-label="Sluit melding"
+                      className="p-2 rounded-xl bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 min-w-[38px] min-h-[38px] flex items-center justify-center cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                {recentAutoPdfAlerts.length > 1 && (
+                  <div className="pt-2 border-t border-indigo-200/80 flex items-center gap-2 flex-wrap text-xs">
+                    <span className="font-semibold text-indigo-950">Recente meldingen:</span>
+                    {recentAutoPdfAlerts.slice(0, 3).map((item) => {
+                      const isSelected = item.id === activeSocialPdfThreat.id;
+                      const label = item.title.replace(/^\[LIVE[^\]]*\]\s*/i, '').slice(0, 42);
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => setActiveSocialPdfThreat(item)}
+                          className={`px-2.5 py-1 rounded-lg font-medium border transition-colors cursor-pointer ${
+                            isSelected
+                              ? 'bg-indigo-700 text-white border-indigo-700'
+                              : 'bg-white text-slate-700 border-indigo-200 hover:bg-indigo-100/70'
+                          }`}
+                        >
+                          {label}...
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* 1. NIEUWSTE KRITIEKE DREIGINGEN & AANVALLEN (DIRECT BOVENAAN MET PAGINERING!) */}
             {(() => {
               const filteredCritical = threats.filter((t) =>
@@ -948,7 +1101,7 @@ export default function App() {
                     <div className="flex items-center gap-2 flex-wrap">
                       <button
                         type="button"
-                        onClick={handleRunLiveOsintSync}
+                        onClick={() => handleRunLiveOsintSync(true)}
                         disabled={isSyncingLiveFeeds}
                         className="flex items-center gap-1.5 min-h-[40px] sm:min-h-[36px] px-3 py-2 sm:py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-400 text-white text-xs sm:text-sm font-bold transition-colors shadow-xs cursor-pointer"
                         title="Direct live feeds vernieuwen"
@@ -1051,18 +1204,33 @@ export default function App() {
                             </div>
                           </div>
 
-                          <div className="pt-3 border-t border-slate-200 flex items-center justify-between gap-2 text-xs sm:text-sm">
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setDetailThreat(threat);
-                              }}
-                              className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[36px] px-3.5 py-2 sm:py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 font-bold text-rose-800 transition-colors cursor-pointer"
-                            >
-                              <span>Details &amp; Dossier</span>
-                              <ArrowUpRight className="w-4 h-4" />
-                            </button>
+                          <div className="pt-3 border-t border-slate-200 flex items-center justify-between gap-2 flex-wrap text-xs sm:text-sm">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setDetailThreat(threat);
+                                }}
+                                className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[36px] px-3.5 py-2 sm:py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 font-bold text-rose-800 transition-colors cursor-pointer"
+                              >
+                                <span>Details &amp; Dossier</span>
+                                <ArrowUpRight className="w-4 h-4" />
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  downloadSocialSummaryPdf(threat);
+                                }}
+                                className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[36px] px-3 py-2 sm:py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-900 font-bold transition-colors cursor-pointer"
+                                title="Download PDF-samenvatting voor LinkedIn en X"
+                              >
+                                <FileDown className="w-3.5 h-3.5 text-indigo-700" />
+                                <span>PDF LinkedIn &amp; X</span>
+                              </button>
+                            </div>
 
                             <button
                               type="button"
@@ -1182,7 +1350,7 @@ export default function App() {
                     Check: <strong className="text-emerald-700">{lastLiveSyncTime} CET</strong>
                   </span>
                   <button
-                    onClick={handleRunLiveOsintSync}
+                    onClick={() => handleRunLiveOsintSync(true)}
                     disabled={isSyncingLiveFeeds}
                     className="flex items-center gap-1.5 min-h-[40px] sm:min-h-[36px] px-3.5 py-2 sm:py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs sm:text-sm font-bold transition-colors shadow-xs cursor-pointer"
                     title="Controleer direct op nieuwe hacks, storingen en kwetsbaarheden"
@@ -1284,7 +1452,7 @@ export default function App() {
                             </p>
                           </div>
 
-                          <div className="pt-2.5 border-t border-slate-200 flex items-center justify-between gap-2 text-xs">
+                          <div className="pt-2.5 border-t border-slate-200 flex items-center justify-between gap-1.5 flex-wrap text-xs">
                             <button
                               type="button"
                               onClick={(e) => {
@@ -1296,17 +1464,31 @@ export default function App() {
                               <span>Details &amp; Bron</span>
                               <ArrowUpRight className="w-3.5 h-3.5" />
                             </button>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setAiAnalysisThreat(liveItem);
-                                setAiChatterItem(null);
-                              }}
-                              className="min-h-[38px] sm:min-h-[34px] px-2.5 py-1.5 rounded-lg bg-white hover:bg-amber-50 text-amber-900 border border-slate-200 hover:border-amber-300 font-semibold cursor-pointer"
-                            >
-                              🤖 AI
-                            </button>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  downloadSocialSummaryPdf(liveItem);
+                                }}
+                                className="min-h-[38px] sm:min-h-[34px] px-2 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 font-bold flex items-center gap-1 cursor-pointer"
+                                title="Download PDF-samenvatting voor LinkedIn & X"
+                              >
+                                <FileDown className="w-3.5 h-3.5 text-indigo-700" />
+                                <span>PDF</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setAiAnalysisThreat(liveItem);
+                                  setAiChatterItem(null);
+                                }}
+                                className="min-h-[38px] sm:min-h-[34px] px-2.5 py-1.5 rounded-lg bg-white hover:bg-amber-50 text-amber-900 border border-slate-200 hover:border-amber-300 font-semibold cursor-pointer"
+                              >
+                                🤖 AI
+                              </button>
+                            </div>
                           </div>
                         </div>
                       ))}
@@ -1910,9 +2092,10 @@ export default function App() {
                       setAiChatterItem(null);
                     }}
                     onOpenDetailsModal={(threat) => setDetailThreat(threat)}
+                    onOpenSocialShare={(threat) => setSocialShareThreat(threat)}
                     lastLiveSyncTime={lastLiveSyncTime}
                     isSyncingLiveFeeds={isSyncingLiveFeeds}
-                    onSyncLiveFeeds={handleRunLiveOsintSync}
+                    onSyncLiveFeeds={() => handleRunLiveOsintSync(true)}
                   />
                 </div>
               )}
@@ -2041,9 +2224,10 @@ export default function App() {
                 setAiChatterItem(null);
               }}
               onOpenDetailsModal={(threat) => setDetailThreat(threat)}
+              onOpenSocialShare={(threat) => setSocialShareThreat(threat)}
               lastLiveSyncTime={lastLiveSyncTime}
               isSyncingLiveFeeds={isSyncingLiveFeeds}
-              onSyncLiveFeeds={handleRunLiveOsintSync}
+              onSyncLiveFeeds={() => handleRunLiveOsintSync(true)}
             />
           </div>
         )}
@@ -2147,6 +2331,17 @@ export default function App() {
           setFeedbackPreselectedThreat(t);
           setIsFeedbackModalOpen(true);
         }}
+        onOpenSocialShare={(t) => {
+          setDetailThreat(null);
+          setSocialShareThreat(t);
+        }}
+      />
+
+      {/* Social Media & LinkedIn / X PDF Samenvatting Modal */}
+      <SocialAndMediaShareModal
+        isOpen={Boolean(socialShareThreat)}
+        onClose={() => setSocialShareThreat(null)}
+        threat={socialShareThreat}
       />
 
       {/* Portal Dark Web Intelligence Dossier Modal */}

@@ -928,3 +928,408 @@ export function getDefaultExecutiveSummary(
     ],
   };
 }
+
+export interface SocialPostTexts {
+  linkedinText: string;
+  xText: string;
+}
+
+/**
+ * Bouwt kant-en-klare Nederlandse samenvattingen voor LinkedIn en X (Twitter)
+ * op basis van een actuele dreigingsmelding.
+ */
+export function buildSocialPostTexts(
+  threat: ThreatItem,
+  siteUrl = 'https://bedreigingsmonitor.nl'
+): SocialPostTexts {
+  const cleanTitle = threat.title.replace(/^\[LIVE[^\]]*\]\s*/i, '').trim();
+  const cves = threat.iocs?.cves && threat.iocs.cves.length > 0 ? threat.iocs.cves.join(', ') : '';
+  const summarySnippet =
+    threat.description.length > 420
+      ? `${threat.description.slice(0, 417).trim()}...`
+      : threat.description;
+
+  const linkedinLines = [
+    `🚨 ACTUELE CYBERDREIGING (${threat.severity}): ${cleanTitle}`,
+    '',
+    `🎯 Doelwit / Sector: ${threat.targetVictim} (${threat.targetLocation})`,
+    `👤 Dreigingsactor: ${threat.threatActor} (${threat.originCountry})`,
+    `⚡ Aanvalsvector: ${threat.attackVector}`,
+  ];
+  if (cves) {
+    linkedinLines.push(`🛡️ Kwetsbaarheden (CVE): ${cves}`);
+  }
+  linkedinLines.push(
+    '',
+    `📋 Samenvatting:`,
+    summarySnippet,
+    '',
+    `🔎 Volledig dossier & maatregelen (NCSC/CWN): ${siteUrl}`,
+    ...(threat.proofSampleUrl ? [`📄 Officieel rapport: ${threat.proofSampleUrl}`] : []),
+    '',
+    '#Cybersecurity #NCSC #ThreatIntel #VitaleInfrastructuur #Cyberweerbaarheid #Nederland'
+  );
+
+  const linkedinText = linkedinLines.join('\n');
+
+  // Compact X (Twitter) post binnen 280 tekens inclusief URL & hashtags
+  const tags = '#Cybersecurity #NCSC';
+  const prefix = `🚨 ${threat.severity}: `;
+  const metaSuffix = ` | Doel: ${threat.targetVictim.slice(0, 32)} | ${siteUrl} ${tags}`;
+  const availableTitleLen = Math.max(40, 272 - prefix.length - metaSuffix.length);
+  const shortTitle =
+    cleanTitle.length > availableTitleLen
+      ? `${cleanTitle.slice(0, availableTitleLen - 3).trim()}...`
+      : cleanTitle;
+  const xText = `${prefix}${shortTitle}${metaSuffix}`;
+
+  return { linkedinText, xText };
+}
+
+/**
+ * Genereert een compacte, direct deelbare PDF-samenvatting voor LinkedIn (Document/Carousel)
+ * en X (Twitter) bij iedere melding van een actuele dreiging.
+ */
+export function generateSocialSummaryPdf(
+  threat: ThreatItem,
+  options: { platform?: 'BOTH' | 'LINKEDIN' | 'X'; siteUrl?: string } = {}
+): jsPDF {
+  const doc = new jsPDF({
+    orientation: 'portrait',
+    unit: 'mm',
+    format: 'a4',
+  });
+
+  const pageWidth = doc.internal.pageSize.getWidth(); // 210mm
+  const pageHeight = doc.internal.pageSize.getHeight(); // 297mm
+  const margin = 14;
+  const contentWidth = pageWidth - margin * 2; // 182mm
+  const topContentY = 19;
+  const bottomLimitY = pageHeight - 17;
+  const siteUrl = options.siteUrl || 'https://bedreigingsmonitor.nl';
+  const platform = options.platform || 'BOTH';
+
+  const severityColors: Record<string, [number, number, number]> = {
+    KRITIEK: [225, 29, 72],
+    HOOG: [234, 88, 12],
+    VERHOOGD: [217, 119, 6],
+    MATIG: [16, 185, 129],
+  };
+  const sevColor = severityColors[threat.severity] || severityColors.HOOG;
+
+  const cleanTitle = sanitizePdfText(threat.title.replace(/^\[LIVE[^\]]*\]\s*/i, '').trim());
+  const dateFormatted = new Date().toLocaleDateString('nl-NL', {
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric',
+  });
+  const timeFormatted = new Date().toLocaleTimeString('nl-NL', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+  let cursorY = topContentY;
+
+  const ensureSpace = (needed: number) => {
+    if (cursorY + needed > bottomLimitY && cursorY > topContentY + 2) {
+      doc.addPage();
+      cursorY = topContentY;
+    }
+  };
+
+  const renderHeader = () => {
+    doc.setFillColor(15, 23, 42);
+    doc.rect(0, 0, pageWidth, 12, 'F');
+
+    const sevLabel = sanitizePdfText(`ALERT: ${threat.severity}`);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.5);
+    const badgeW = Math.max(24, doc.getTextWidth(sevLabel) + 7);
+    doc.setFillColor(sevColor[0], sevColor[1], sevColor[2]);
+    doc.roundedRect(margin, 2.5, badgeW, 7, 1.5, 1.5, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.text(sevLabel, margin + badgeW / 2, 7.2, { align: 'center' });
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    doc.setTextColor(248, 250, 252);
+    doc.text('LINKEDIN & X DREIGINGSSAMENVATTING | BEDREIGINGSMONITOR.NL', margin + badgeW + 4, 7.2);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(148, 163, 184);
+    doc.text(sanitizePdfText(`${dateFormatted} ${timeFormatted}`), pageWidth - margin, 7.2, {
+      align: 'right',
+    });
+  };
+
+  const renderFooter = (pageNumber: number, totalPages: number) => {
+    doc.setDrawColor(226, 232, 240);
+    doc.setLineWidth(0.3);
+    doc.line(margin, pageHeight - 11, pageWidth - margin, pageHeight - 11);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7);
+    doc.setTextColor(100, 116, 139);
+    doc.text(
+      sanitizePdfText(`Bedreigingsmonitor.nl • Social Briefing voor LinkedIn & X • info@bedreigingsmonitor.nl`),
+      margin,
+      pageHeight - 6
+    );
+    doc.text(`Pagina ${pageNumber} van ${totalPages}`, pageWidth - margin, pageHeight - 6, {
+      align: 'right',
+    });
+  };
+
+  // --- HERO BANNER ---
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(15);
+  const titleLines = doc.splitTextToSize(cleanTitle, contentWidth - 10) as string[];
+  const heroH = 12 + titleLines.length * 6.2 + 8;
+
+  doc.setFillColor(248, 250, 252);
+  doc.setDrawColor(226, 232, 240);
+  doc.setLineWidth(0.4);
+  doc.roundedRect(margin, cursorY, contentWidth, heroH, 2, 2, 'FD');
+  doc.setFillColor(sevColor[0], sevColor[1], sevColor[2]);
+  doc.rect(margin, cursorY, 4, heroH, 'F');
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8);
+  doc.setTextColor(sevColor[0], sevColor[1], sevColor[2]);
+  doc.text(
+    sanitizePdfText(`ACTUELE CYBERDREIGING • MELDING: ${threat.attackDate || threat.timestamp}`),
+    margin + 8,
+    cursorY + 6.5
+  );
+
+  let y = cursorY + 13;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(14.5);
+  doc.setTextColor(15, 23, 42);
+  for (const line of titleLines) {
+    doc.text(line, margin + 8, y);
+    y += 6;
+  }
+  cursorY += heroH + 5;
+
+  // --- 3-COLUMN KEY FACTS ---
+  const cardW = (contentWidth - 6) / 3; // ~58.6mm
+  const cardInnerW = cardW - 6;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8);
+  const actorLines = doc.splitTextToSize(sanitizePdfText(`${threat.threatActor} (${threat.originCountry})`), cardInnerW) as string[];
+  const victimLines = doc.splitTextToSize(sanitizePdfText(`${threat.targetVictim} (${threat.targetLocation})`), cardInnerW) as string[];
+  const sectorLines = doc.splitTextToSize(sanitizePdfText(`${threat.targetSector} | ${threat.verificationConfidenceScore || 94}% bevestigd`), cardInnerW) as string[];
+
+  const factsH = 9 + Math.max(actorLines.length, victimLines.length, sectorLines.length) * 3.8 + 4;
+  ensureSpace(factsH + 5);
+
+  const factCards = [
+    { label: 'DREIGINGSACTOR', lines: actorLines, x: margin },
+    { label: 'DOELWIT & LOCATIE', lines: victimLines, x: margin + cardW + 3 },
+    { label: 'SECTOR & VERIFICATIE', lines: sectorLines, x: margin + (cardW + 3) * 2 },
+  ];
+
+  for (const fc of factCards) {
+    doc.setFillColor(241, 245, 249);
+    doc.roundedRect(fc.x, cursorY, cardW, factsH, 1.5, 1.5, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(6.8);
+    doc.setTextColor(100, 116, 139);
+    doc.text(fc.label, fc.x + 3, cursorY + 5);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.8);
+    doc.setTextColor(15, 23, 42);
+    let fy = cursorY + 9.8;
+    for (const line of fc.lines) {
+      doc.text(line, fc.x + 3, fy);
+      fy += 3.8;
+    }
+  }
+  cursorY += factsH + 6;
+
+  // --- SAMENVATTING & ANALYSE ---
+  ensureSpace(16);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10.5);
+  doc.setTextColor(15, 23, 42);
+  doc.text('1. Samenvatting & Impactanalyse', margin, cursorY);
+  cursorY += 5;
+
+  const descParagraphs = sanitizePdfText(threat.description).split(/\n+/);
+  for (const para of descParagraphs) {
+    if (!para.trim()) continue;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    const lines = doc.splitTextToSize(para, contentWidth) as string[];
+    for (const line of lines) {
+      ensureSpace(4.5);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+      doc.setTextColor(51, 65, 85);
+      doc.text(line, margin, cursorY);
+      cursorY += 4.2;
+    }
+    cursorY += 1.5;
+  }
+  cursorY += 3;
+
+  // --- AANVALSVECTOR & IOCS ---
+  const techDetails: string[] = [`Aanvalsvector: ${threat.attackVector}`];
+  if (threat.mitreTechniques && threat.mitreTechniques.length > 0) {
+    techDetails.push(`MITRE ATT&CK: ${threat.mitreTechniques.join(', ')}`);
+  }
+  if (threat.iocs?.cves && threat.iocs.cves.length > 0) {
+    techDetails.push(`CVE's: ${threat.iocs.cves.join(', ')}`);
+  }
+  if (threat.iocs?.ips && threat.iocs.ips.length > 0) {
+    techDetails.push(`Indicatoren (IP): ${threat.iocs.ips.join(', ')}`);
+  }
+  if (threat.proofSampleUrl) {
+    techDetails.push(`Officiële bron / rapport: ${threat.proofSampleUrl}`);
+  }
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.8);
+  const techWrapped = techDetails.map((item) =>
+    doc.splitTextToSize(sanitizePdfText(`• ${item}`), contentWidth - 10) as string[]
+  );
+  const techLineTotal = techWrapped.reduce((s, l) => s + l.length, 0);
+  const techBoxH = 10 + techLineTotal * 3.8 + 4;
+
+  if (techBoxH <= bottomLimitY - topContentY) {
+    ensureSpace(techBoxH + 5);
+    doc.setFillColor(248, 250, 252);
+    doc.setDrawColor(203, 213, 225);
+    doc.roundedRect(margin, cursorY, contentWidth, techBoxH, 1.5, 1.5, 'FD');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
+    doc.setTextColor(15, 23, 42);
+    doc.text('2. Technische Kerngegevens & Bronverificatie', margin + 4, cursorY + 5.8);
+
+    let ty = cursorY + 10.5;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.8);
+    doc.setTextColor(51, 65, 85);
+    for (const lines of techWrapped) {
+      for (const line of lines) {
+        doc.text(line, margin + 4, ty);
+        ty += 3.8;
+      }
+    }
+    cursorY += techBoxH + 6;
+  }
+
+  // --- READY-TO-POST LINKEDIN & X SUMMARIES ---
+  const { linkedinText, xText } = buildSocialPostTexts(threat, siteUrl);
+
+  if (platform === 'BOTH' || platform === 'LINKEDIN') {
+    const cleanLiLines = sanitizePdfText(linkedinText)
+      .split('\n')
+      .flatMap((line) =>
+        line.trim() === '' ? [''] : (doc.splitTextToSize(line, contentWidth - 12) as string[])
+      );
+    const liBoxH = 11 + cleanLiLines.length * 3.7 + 4;
+
+    if (liBoxH <= bottomLimitY - topContentY) {
+      ensureSpace(liBoxH + 5);
+      doc.setFillColor(239, 246, 255); // Sky/Blue-50
+      doc.setDrawColor(147, 197, 253);
+      doc.roundedRect(margin, cursorY, contentWidth, liBoxH, 2, 2, 'FD');
+      doc.setFillColor(10, 102, 194); // LinkedIn Blue
+      doc.rect(margin, cursorY, 3, liBoxH, 'F');
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9);
+      doc.setTextColor(10, 102, 194);
+      doc.text('LinkedIn Samenvatting (Directie & Security Netwerk)', margin + 6, cursorY + 6.5);
+
+      let ly = cursorY + 11.5;
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.8);
+      doc.setTextColor(30, 41, 59);
+      for (const line of cleanLiLines) {
+        doc.text(line, margin + 6, ly);
+        ly += line === '' ? 2.4 : 3.7;
+      }
+      cursorY += liBoxH + 5;
+    } else {
+      ensureSpace(14);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9.5);
+      doc.setTextColor(10, 102, 194);
+      doc.text('LinkedIn Samenvatting (Directie & Security Netwerk)', margin, cursorY);
+      cursorY += 5;
+      for (const line of cleanLiLines) {
+        ensureSpace(4);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8);
+        doc.setTextColor(30, 41, 59);
+        doc.text(line, margin, cursorY);
+        cursorY += line === '' ? 2.5 : 3.8;
+      }
+      cursorY += 4;
+    }
+  }
+
+  if (platform === 'BOTH' || platform === 'X') {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    const xLines = doc.splitTextToSize(sanitizePdfText(xText), contentWidth - 12) as string[];
+    const xBoxH = 11 + xLines.length * 4 + 4;
+    ensureSpace(xBoxH + 4);
+
+    doc.setFillColor(241, 245, 249);
+    doc.setDrawColor(148, 163, 184);
+    doc.roundedRect(margin, cursorY, contentWidth, xBoxH, 2, 2, 'FD');
+    doc.setFillColor(15, 23, 42); // X Slate-900
+    doc.rect(margin, cursorY, 3, xBoxH, 'F');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
+    doc.setTextColor(15, 23, 42);
+    doc.text('X / Twitter Samenvatting (Compact <= 280 tekens)', margin + 6, cursorY + 6.5);
+
+    let xy = cursorY + 11.5;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(30, 41, 59);
+    for (const line of xLines) {
+      doc.text(line, margin + 6, xy);
+      xy += 4;
+    }
+    cursorY += xBoxH + 4;
+  }
+
+  const totalPages = doc.getNumberOfPages();
+  for (let p = 1; p <= totalPages; p++) {
+    doc.setPage(p);
+    renderHeader();
+    renderFooter(p, totalPages);
+  }
+
+  return doc;
+}
+
+/**
+ * Downloadt direct de PDF-samenvatting voor LinkedIn en X van een actuele dreigingsmelding.
+ */
+export function downloadSocialSummaryPdf(
+  threat: ThreatItem,
+  options: { platform?: 'BOTH' | 'LINKEDIN' | 'X'; siteUrl?: string } = {}
+): string {
+  const doc = generateSocialSummaryPdf(threat, options);
+  const slug = threat.id
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 40);
+  const dateStr = new Date().toISOString().split('T')[0];
+  const filename = `Bedreigingsmonitor-LinkedIn-X-${slug || 'alert'}-${dateStr}.pdf`;
+  doc.save(filename);
+  return filename;
+}
+
