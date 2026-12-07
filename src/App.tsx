@@ -956,102 +956,6 @@ export default function App() {
             {/* ================= PAGINA 1: ACTUELE DREIGINGEN, LIVE OSINT & SAMEN DIGITAAL WEERBAAR ================= */}
             {(homeSubPage === 'PAGE_1_DREIGINGEN_EN_WEERBAARHEID' || homeSubPage === 'ALL_COMBINED') && (
               <>
-            {/* Automatische LinkedIn & X PDF-samenvatting bij actuele dreigingsmelding */}
-            {activeSocialPdfThreat && (
-              <div className="bg-indigo-50/90 border border-indigo-200 rounded-2xl p-4 sm:p-5 shadow-xs space-y-3">
-                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-                  <div className="space-y-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <span className="bg-indigo-700 text-white font-mono-code font-bold px-2.5 py-0.5 rounded-md uppercase">
-                        LINKEDIN &amp; X PDF-SAMENVATTING
-                      </span>
-                      <span className="bg-rose-50 text-rose-800 border border-rose-200 font-mono-code font-bold px-2 py-0.5 rounded-md">
-                        {activeSocialPdfThreat.severity}
-                      </span>
-                      <span className="text-slate-600 font-mono-code">
-                        {activeSocialPdfThreat.attackDate || activeSocialPdfThreat.timestamp}
-                      </span>
-                    </div>
-                    <h3 className="text-sm sm:text-base font-extrabold text-slate-900 leading-snug">
-                      Actuele melding klaar als PDF voor LinkedIn &amp; X:{' '}
-                      <span className="text-indigo-900">
-                        {activeSocialPdfThreat.title.replace(/^\[LIVE[^\]]*\]\s*/i, '')}
-                      </span>
-                    </h3>
-                    <p className="text-xs text-slate-700 leading-relaxed">
-                      Bij iedere nieuwe dreigingsmelding wordt direct een deelbare A4 PDF-samenvatting (incl. LinkedIn- en X-bericht) klaargezet.
-                    </p>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => setAutoDownloadSocialPdf((v) => !v)}
-                      className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition-colors min-h-[38px] cursor-pointer ${
-                        autoDownloadSocialPdf
-                          ? 'bg-emerald-600 text-white border-emerald-700'
-                          : 'bg-white text-slate-800 border-slate-300 hover:bg-slate-100'
-                      }`}
-                      title="Download automatisch de LinkedIn & X PDF zodra een nieuwe live melding binnenkomt"
-                    >
-                      <span>Auto-download PDF: {autoDownloadSocialPdf ? 'AAN' : 'UIT'}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => downloadSocialSummaryPdf(activeSocialPdfThreat)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-bold shadow-xs transition-colors min-h-[38px] cursor-pointer"
-                    >
-                      <FileDown className="w-4 h-4" />
-                      <span>Download PDF (LinkedIn &amp; X)</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setSocialShareThreat(activeSocialPdfThreat)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-900 text-xs font-bold border border-slate-300 transition-colors min-h-[38px] cursor-pointer"
-                    >
-                      <Share2 className="w-3.5 h-3.5 text-blue-700" />
-                      <span>LinkedIn &amp; X Tekst</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setActiveSocialPdfThreat(null)}
-                      aria-label="Sluit melding"
-                      className="p-2 rounded-xl bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 min-w-[38px] min-h-[38px] flex items-center justify-center cursor-pointer"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-
-                {recentAutoPdfAlerts.length > 1 && (
-                  <div className="pt-2 border-t border-indigo-200/80 flex items-center gap-2 flex-wrap text-xs">
-                    <span className="font-semibold text-indigo-950">Recente meldingen:</span>
-                    {recentAutoPdfAlerts.slice(0, 3).map((item) => {
-                      const isSelected = item.id === activeSocialPdfThreat.id;
-                      const label = item.title.replace(/^\[LIVE[^\]]*\]\s*/i, '').slice(0, 42);
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={() => setActiveSocialPdfThreat(item)}
-                          className={`px-2.5 py-1 rounded-lg font-medium border transition-colors cursor-pointer ${
-                            isSelected
-                              ? 'bg-indigo-700 text-white border-indigo-700'
-                              : 'bg-white text-slate-700 border-indigo-200 hover:bg-indigo-100/70'
-                          }`}
-                        >
-                          {label}...
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
-
             {/* 1. NIEUWSTE KRITIEKE DREIGINGEN & AANVALLEN (DIRECT BOVENAAN MET PAGINERING!) */}
             {(() => {
               const filteredCritical = threats.filter((t) =>
@@ -1538,6 +1442,102 @@ export default function App() {
                 );
               })()}
             </div>
+
+            {/* Automatische LinkedIn & X PDF-samenvatting (exclusief onder de nieuwsberichten & live meldingen) */}
+            {activeSocialPdfThreat && (
+              <div className="bg-indigo-50/90 border border-indigo-200 rounded-2xl p-4 sm:p-5 shadow-xs space-y-3">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <span className="bg-indigo-700 text-white font-mono-code font-bold px-2.5 py-0.5 rounded-md uppercase">
+                        LINKEDIN &amp; X PDF-SAMENVATTING
+                      </span>
+                      <span className="bg-rose-50 text-rose-800 border border-rose-200 font-mono-code font-bold px-2 py-0.5 rounded-md">
+                        {activeSocialPdfThreat.severity}
+                      </span>
+                      <span className="text-slate-600 font-mono-code">
+                        {activeSocialPdfThreat.attackDate || activeSocialPdfThreat.timestamp}
+                      </span>
+                    </div>
+                    <h3 className="text-sm sm:text-base font-extrabold text-slate-900 leading-snug">
+                      Actuele melding klaar als PDF voor LinkedIn &amp; X:{' '}
+                      <span className="text-indigo-900">
+                        {activeSocialPdfThreat.title.replace(/^\[LIVE[^\]]*\]\s*/i, '')}
+                      </span>
+                    </h3>
+                    <p className="text-xs text-slate-700 leading-relaxed">
+                      Bij iedere nieuwe dreigingsmelding wordt direct een deelbare A4 PDF-samenvatting (incl. LinkedIn- en X-bericht) klaargezet.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setAutoDownloadSocialPdf((v) => !v)}
+                      className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition-colors min-h-[38px] cursor-pointer ${
+                        autoDownloadSocialPdf
+                          ? 'bg-emerald-600 text-white border-emerald-700'
+                          : 'bg-white text-slate-800 border-slate-300 hover:bg-slate-100'
+                      }`}
+                      title="Download automatisch de LinkedIn & X PDF zodra een nieuwe live melding binnenkomt"
+                    >
+                      <span>Auto-download PDF: {autoDownloadSocialPdf ? 'AAN' : 'UIT'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => downloadSocialSummaryPdf(activeSocialPdfThreat)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-bold shadow-xs transition-colors min-h-[38px] cursor-pointer"
+                    >
+                      <FileDown className="w-4 h-4" />
+                      <span>Download PDF (LinkedIn &amp; X)</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setSocialShareThreat(activeSocialPdfThreat)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-900 text-xs font-bold border border-slate-300 transition-colors min-h-[38px] cursor-pointer"
+                    >
+                      <Share2 className="w-3.5 h-3.5 text-blue-700" />
+                      <span>LinkedIn &amp; X Tekst</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setActiveSocialPdfThreat(null)}
+                      aria-label="Sluit melding"
+                      className="p-2 rounded-xl bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 min-w-[38px] min-h-[38px] flex items-center justify-center cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                {recentAutoPdfAlerts.length > 1 && (
+                  <div className="pt-2 border-t border-indigo-200/80 flex items-center gap-2 flex-wrap text-xs">
+                    <span className="font-semibold text-indigo-950">Recente meldingen:</span>
+                    {recentAutoPdfAlerts.slice(0, 3).map((item) => {
+                      const isSelected = item.id === activeSocialPdfThreat.id;
+                      const label = item.title.replace(/^\[LIVE[^\]]*\]\s*/i, '').slice(0, 42);
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => setActiveSocialPdfThreat(item)}
+                          className={`px-2.5 py-1 rounded-lg font-medium border transition-colors cursor-pointer ${
+                            isSelected
+                              ? 'bg-indigo-700 text-white border-indigo-700'
+                              : 'bg-white text-slate-700 border-indigo-200 hover:bg-indigo-100/70'
+                          }`}
+                        >
+                          {label}...
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* 3. ONDER DE DREIGINGEN: Samen Digitaal Weerbaar */}
             <div className="w-full bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 sm:p-6 shadow-sm flex flex-col gap-4">
