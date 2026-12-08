@@ -62,6 +62,7 @@ export interface ThreatItem {
   severity: ThreatSeverity;
   notificationTier: NotificationTier;
   timestamp: string; // e.g. '13 oktober 2026, 18:42:15 CET'
+  publishedAt?: string; // ISO-8601 publicatietijd voor exacte chronologische sortering
   attackDate?: string; // e.g. '13 oktober 2026'
   attackTime?: string; // e.g. '18:42:15 CET'
   realtimeStatus?: 'AANVAL_NU_ACTIEF' | 'DATA_EXFILTRATIE_LIVE' | 'C2_VERBINDING_LIVE' | 'ENCRYPTIE_IN_UITVOERING' | 'MITIGATIE_GESTART' | 'ONDERZOEK_LOPENDE';

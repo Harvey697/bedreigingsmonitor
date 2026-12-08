@@ -53,6 +53,8 @@ import {
   CONNECTED_THREAT_SOURCES,
   deduplicateThreats,
   getThreatTopicFingerprint,
+  sortThreatsNewestFirst,
+  parseThreatTimestampMs,
 } from './utils/liveThreatFeedSync';
 
 // Components
@@ -128,11 +130,13 @@ export default function App() {
     const normalizedBase = normalizeThreatsToCurrentDate(INITIAL_THREATS);
     const cached = getCachedLiveThreats();
     if (cached.threats.length > 0) {
-      return deduplicateThreats([...normalizedBase, ...cached.threats]);
+      return sortThreatsNewestFirst(deduplicateThreats([...cached.threats, ...normalizedBase]));
     }
-    return normalizedBase;
+    return sortThreatsNewestFirst(normalizedBase);
   });
-  const [liveOsintThreats, setLiveOsintThreats] = useState<ThreatItem[]>(() => getCachedLiveThreats().threats);
+  const [liveOsintThreats, setLiveOsintThreats] = useState<ThreatItem[]>(() =>
+    sortThreatsNewestFirst(getCachedLiveThreats().threats)
+  );
   const [lastLiveSyncTime, setLastLiveSyncTime] = useState<string>(() => {
     return (
       getCachedLiveThreats().lastSyncedAt ||
@@ -178,11 +182,17 @@ export default function App() {
   const [copiedSeoItem, setCopiedSeoItem] = useState<string | null>(null);
   const [socialShareThreat, setSocialShareThreat] = useState<ThreatItem | null>(null);
   const [activeSocialPdfThreat, setActiveSocialPdfThreat] = useState<ThreatItem | null>(() => {
-    const initial = normalizeThreatsToCurrentDate(INITIAL_THREATS);
+    const cached = getCachedLiveThreats().threats;
+    const initial = sortThreatsNewestFirst(
+      deduplicateThreats([...cached, ...normalizeThreatsToCurrentDate(INITIAL_THREATS)])
+    );
     return initial[0] || null;
   });
   const [recentAutoPdfAlerts, setRecentAutoPdfAlerts] = useState<ThreatItem[]>(() => {
-    const initial = normalizeThreatsToCurrentDate(INITIAL_THREATS);
+    const cached = getCachedLiveThreats().threats;
+    const initial = sortThreatsNewestFirst(
+      deduplicateThreats([...cached, ...normalizeThreatsToCurrentDate(INITIAL_THREATS)])
+    );
     return initial.slice(0, 3);
   });
   const [autoDownloadSocialPdf, setAutoDownloadSocialPdf] = useState<boolean>(() => {
@@ -214,13 +224,14 @@ export default function App() {
       const result = await syncLiveThreatFeeds();
       const freshBase = normalizeThreatsToCurrentDate(INITIAL_THREATS);
       if (result.liveThreats.length > 0) {
-        const freshRealtimeStreams = result.liveThreats.filter(
+        const sortedLive = sortThreatsNewestFirst(deduplicateThreats(result.liveThreats));
+        const freshRealtimeStreams = sortedLive.filter(
           (t) =>
             t.id.startsWith('live-osint-srv-') ||
             t.id.startsWith('live-osint-rss-') ||
             t.id.startsWith('live-osint-cisa-')
         );
-        const curatedLiveHistory = result.liveThreats.filter(
+        const curatedLiveHistory = sortedLive.filter(
           (t) =>
             !t.id.startsWith('live-osint-srv-') &&
             !t.id.startsWith('live-osint-rss-') &&
@@ -228,14 +239,20 @@ export default function App() {
         );
 
         // Detecteer nieuw binnengekomen actuele dreigingsmeldingen voor LinkedIn & X PDF-samenvatting
-        const newlyDetected = result.liveThreats.filter(
-          (t) => !seenAlertIdsRef.current.has(t.id)
+        const newlyDetected = sortThreatsNewestFirst(
+          sortedLive.filter((t) => !seenAlertIdsRef.current.has(t.id))
         );
         if (newlyDetected.length > 0) {
           newlyDetected.forEach((t) => seenAlertIdsRef.current.add(t.id));
           const newestAlert = newlyDetected[0];
-          setActiveSocialPdfThreat(newestAlert);
-          setRecentAutoPdfAlerts((prev) => deduplicateThreats([...newlyDetected, ...prev]).slice(0, 4));
+          setActiveSocialPdfThreat((prev) =>
+            prev && parseThreatTimestampMs(prev) > parseThreatTimestampMs(newestAlert)
+              ? prev
+              : newestAlert
+          );
+          setRecentAutoPdfAlerts((prev) =>
+            sortThreatsNewestFirst(deduplicateThreats([...newlyDetected, ...prev])).slice(0, 4)
+          );
           if (
             autoDownloadSocialPdfRef.current &&
             (hasCompletedInitialSyncRef.current || isManualOrBackgroundUpdate)
@@ -245,25 +262,29 @@ export default function App() {
         } else if (!hasCompletedInitialSyncRef.current && freshRealtimeStreams.length > 0) {
           setActiveSocialPdfThreat(freshRealtimeStreams[0]);
           setRecentAutoPdfAlerts((prev) =>
-            deduplicateThreats([freshRealtimeStreams[0], ...prev]).slice(0, 4)
+            sortThreatsNewestFirst(deduplicateThreats([freshRealtimeStreams[0], ...prev])).slice(0, 4)
           );
         }
 
-        setLiveOsintThreats(deduplicateThreats(result.liveThreats));
+        setLiveOsintThreats(sortedLive);
         setThreats((prev) => {
           const simItems = prev.filter((p) => p.id.startsWith('sim-threat-'));
-          return deduplicateThreats([
-            ...freshRealtimeStreams,
-            ...freshBase,
-            ...curatedLiveHistory,
-            ...simItems,
-          ]);
+          return sortThreatsNewestFirst(
+            deduplicateThreats([
+              ...freshRealtimeStreams,
+              ...curatedLiveHistory,
+              ...freshBase,
+              ...simItems,
+            ])
+          );
         });
       } else {
         setThreats((prev) => {
           const simItems = prev.filter((p) => p.id.startsWith('sim-threat-'));
           const existingLive = prev.filter((p) => p.id.startsWith('live-osint-'));
-          return deduplicateThreats([...freshBase, ...existingLive, ...simItems]);
+          return sortThreatsNewestFirst(
+            deduplicateThreats([...existingLive, ...freshBase, ...simItems])
+          );
         });
       }
       hasCompletedInitialSyncRef.current = true;

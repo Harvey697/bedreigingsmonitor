@@ -216,113 +216,9 @@ export async function GET(_request: Request) {
 
     const isDutchRelevantText = (textLower: string): boolean =>
       /\b[a-z0-9-]+\.nl\b/.test(textLower) ||
-      /\b(klm|nxp|sidn|vgz)\b/.test(textLower) ||
-      textLower.includes('nederland') ||
-      textLower.includes('netherlands') ||
-      textLower.includes('dutch') ||
-      textLower.includes('holland') ||
-      textLower.includes('benelux') ||
-      textLower.includes('amsterdam') ||
-      textLower.includes('rotterdam') ||
-      textLower.includes('den haag') ||
-      textLower.includes('the hague') ||
-      textLower.includes('utrecht') ||
-      textLower.includes('eindhoven') ||
-      textLower.includes('groningen') ||
-      textLower.includes('alphen aan den rijn') ||
-      textLower.includes('tilburg') ||
-      textLower.includes('breda') ||
-      textLower.includes('arnhem') ||
-      textLower.includes('nijmegen') ||
-      textLower.includes('enschede') ||
-      textLower.includes('haarlem') ||
-      textLower.includes('almere') ||
-      textLower.includes('leiden') ||
-      textLower.includes('delft') ||
-      textLower.includes('zwolle') ||
-      textLower.includes('apeldoorn') ||
-      textLower.includes('amersfoort') ||
-      textLower.includes('hilversum') ||
-      textLower.includes('zaandam') ||
-      textLower.includes('veldhoven') ||
-      textLower.includes('maastricht') ||
-      textLower.includes('leeuwarden') ||
-      textLower.includes('venlo') ||
-      textLower.includes('schiphol') ||
-      textLower.includes('wolters kluwer') ||
-      textLower.includes('asml') ||
-      textLower.includes('philips') ||
-      textLower.includes('ahold') ||
-      textLower.includes('albert heijn') ||
-      textLower.includes('jumbo') ||
-      textLower.includes('hema') ||
-      textLower.includes('kpn') ||
-      textLower.includes('odido') ||
-      textLower.includes('ziggo') ||
-      textLower.includes('vodafoneziggo') ||
-      textLower.includes('rabobank') ||
-      textLower.includes('abn amro') ||
-      textLower.includes('ing bank') ||
-      textLower.includes('ing group') ||
-      textLower.includes('adyen') ||
-      textLower.includes('bunq') ||
-      textLower.includes('aegon') ||
-      textLower.includes('nn group') ||
-      textLower.includes('nationale-nederlanden') ||
-      textLower.includes('achmea') ||
-      textLower.includes('zilveren kruis') ||
-      textLower.includes('menzis') ||
-      textLower.includes('tennet') ||
-      textLower.includes('alliander') ||
-      textLower.includes('enexis') ||
-      textLower.includes('stedin') ||
-      textLower.includes('gasunie') ||
-      textLower.includes('eneco') ||
-      textLower.includes('essent') ||
-      textLower.includes('vitens') ||
-      textLower.includes('evides') ||
-      textLower.includes('waternet') ||
-      textLower.includes('prorail') ||
-      textLower.includes('transavia') ||
-      textLower.includes('akzonobel') ||
-      textLower.includes('dsm-firmenich') ||
-      textLower.includes('booking.com') ||
-      textLower.includes('just eat takeaway') ||
-      textLower.includes('thuisbezorgd') ||
-      textLower.includes('tomtom') ||
-      textLower.includes('afas') ||
-      textLower.includes('unit4') ||
-      textLower.includes('nedap') ||
-      textLower.includes('fugro') ||
-      textLower.includes('boskalis') ||
-      textLower.includes('volkerwessels') ||
-      textLower.includes('heijmans') ||
-      textLower.includes('royal bam') ||
-      textLower.includes('arcadis') ||
-      textLower.includes('signify') ||
-      textLower.includes('digid') ||
-      textLower.includes('ncsc') ||
-      textLower.includes('aivd') ||
-      textLower.includes('mivd') ||
-      textLower.includes('surfcert') ||
-      textLower.includes('ams-ix') ||
-      textLower.includes('politie') ||
-      textLower.includes('rijksoverheid') ||
-      textLower.includes('gemeente') ||
-      textLower.includes('ziekenhuis') ||
-      textLower.includes('umc utrecht') ||
-      textLower.includes('amsterdam umc') ||
-      textLower.includes('erasmus mc') ||
-      textLower.includes('radboudumc') ||
-      textLower.includes('lumc') ||
-      textLower.includes('umcg') ||
-      textLower.includes('postnl') ||
-      textLower.includes('heineken') ||
-      textLower.includes('vdl') ||
-      textLower.includes('randstad') ||
-      textLower.includes('bol.com') ||
-      textLower.includes('coolblue') ||
-      textLower.includes('wehkamp');
+      /\b(klm|nxp|sidn|vgz|asml|ahold|kpn|odido|ziggo|bunq|aegon|adyen|afas|unit4|nedap|fugro|digid|ncsc|aivd|mivd|vdl|hema|jumbo|eneco|essent|vitens|evides|stedin|alliander|enexis|tennet|gasunie|prorail|achmea|menzis|radboudumc|lumc|umcg|postnl|heineken|randstad|coolblue|wehkamp)\b/.test(textLower) ||
+      /\b(ing bank|ing group|abn amro|rabobank|nn group|zilveren kruis|albert heijn|vodafoneziggo|waternet|bol\.com|wolters kluwer|den haag|the hague|alphen aan den rijn|umc utrecht|amsterdam umc|erasmus mc)\b/.test(textLower) ||
+      /\b(nederland|netherlands|dutch|holland|benelux|amsterdam|rotterdam|utrecht|eindhoven|groningen|tilburg|breda|arnhem|nijmegen|enschede|haarlem|almere|leiden|delft|zwolle|apeldoorn|amersfoort|hilversum|zaandam|veldhoven|maastricht|leeuwarden|venlo|schiphol|surfcert|ams-ix|politie|rijksoverheid|gemeente|ziekenhuis)\b/.test(textLower);
 
     const liveThreats: any[] = [];
     const sources: string[] = [];
@@ -348,8 +244,18 @@ export async function GET(_request: Request) {
             if (!item.title || item.title.length < 12) return false;
             const lower = `${item.title} ${item.description}`.toLowerCase();
             const hasNlCategory = item.categories.includes('NL') || item.categories.includes('NETHERLANDS');
-            if (f.nlOnlyRansomware && !hasNlCategory && !isDutchRelevantText(lower)) {
-              return false;
+            const hasExplicitForeignCountryCat =
+              !hasNlCategory &&
+              item.categories.some((c) => /^[A-Z]{2}$/.test(c) && c !== 'NL' && c !== 'EU');
+            if (f.nlOnlyRansomware) {
+              if (hasExplicitForeignCountryCat) {
+                const strictNlHit =
+                  /\b[a-z0-9-]+\.nl\b/.test(lower) ||
+                  /\b(nederland|netherlands|dutch)\b/.test(lower);
+                if (!strictNlHit) return false;
+              } else if (!hasNlCategory && !isDutchRelevantText(lower)) {
+                return false;
+              }
             }
             if (f.strictFilter) {
               const hit =
@@ -432,7 +338,7 @@ export async function GET(_request: Request) {
                 victim = 'Luchthaven Schiphol / Koninklijke Marechaussee Grenscontrole';
                 location = 'Schiphol, Nederland';
                 severity = 'KRITIEK';
-              } else if (lower.includes('albert heijn') || lower.includes('ah ') || lower.includes('supermarkt')) {
+              } else if (lower.includes('albert heijn') || /\bah\b/.test(lower) || lower.includes('supermarkt')) {
                 sector = 'VOEDSEL_EN_AGRO';
                 victim = 'Albert Heijn / Ahold Delhaize & Levensmiddelenketen NL';
                 location = 'Zaandam / Landelijk, Nederland';
@@ -446,7 +352,13 @@ export async function GET(_request: Request) {
                 sector = 'ENERGIE_EN_NETBEHEER';
                 victim = 'Nederlandse Energieleveranciers & Vitale Energiesector';
                 location = 'Nederland';
-                severity = 'HOOG';
+                severity =
+                  lower.includes('cyberaanval') ||
+                  lower.includes('datalek') ||
+                  lower.includes('ransomware') ||
+                  lower.includes('hack')
+                    ? 'KRITIEK'
+                    : 'HOOG';
               } else if (lower.includes('zorg') || lower.includes('ziekenhuis') || lower.includes('patiënt') || lower.includes('apotheek')) {
                 sector = 'ZORG_EN_ZIEKENHUIZEN';
                 victim = 'Nederlandse Zorgsector & Medische Instellingen';
@@ -464,7 +376,13 @@ export async function GET(_request: Request) {
                 lower.includes('rce') ||
                 lower.includes('ransomware') ||
                 lower.includes('hack') ||
-                lower.includes('datalek')
+                lower.includes('datalek') ||
+                lower.includes('cyberaanval') ||
+                lower.includes('cobalt strike') ||
+                lower.includes('[h/h]') ||
+                lower.includes('[m/h]') ||
+                lower.includes('zero-day') ||
+                lower.includes('exploit')
               ) {
                 severity = 'KRITIEK';
               }
@@ -512,7 +430,7 @@ export async function GET(_request: Request) {
 
               liveThreats.push({
                 id: `live-osint-srv-${slug}-${idx}`,
-                _nlPriority: f.nlOnlyRansomware && isNlMatch ? 4 : isNlMatch ? 3 : f.nlPriority,
+                _nlPriority: isNlMatch ? 3 : f.nlPriority,
                 _sortTs: pubDate.getTime(),
                 title: `[LIVE] ${item.title}`,
                 threatActor: lower.includes('direwolf')
@@ -535,6 +453,7 @@ export async function GET(_request: Request) {
                 severity,
                 notificationTier: 'TIER_1_NL_VITAAL',
                 timestamp: `${dateStr}, ${timeStr}`,
+                publishedAt: pubDate.toISOString(),
                 attackDate: dateStr,
                 attackTime: timeStr,
                 realtimeStatus: isRansomwareFeed ? 'DATA_EXFILTRATIE_LIVE' : 'AANVAL_NU_ACTIEF',
@@ -569,10 +488,11 @@ export async function GET(_request: Request) {
       })
     );
 
-    // Sorteer op Nederlandse prioriteit eerst, daarna nieuwste publicatietijd eerst
+    // Sorteer op NL-focus (tier >= 3 eerst) en binnen elke tier STRIKT op nieuwste publicatietijd eerst
     liveThreats.sort((a, b) => {
-      const prioDiff = (b._nlPriority || 0) - (a._nlPriority || 0);
-      if (prioDiff !== 0) return prioDiff;
+      const aNlTier = (a._nlPriority || 0) >= 3 ? 1 : 0;
+      const bNlTier = (b._nlPriority || 0) >= 3 ? 1 : 0;
+      if (bNlTier !== aNlTier) return bNlTier - aNlTier;
       return (b._sortTs || 0) - (a._sortTs || 0);
     });
 
@@ -603,12 +523,19 @@ export async function GET(_request: Request) {
       }
     };
 
-    // Altijd NL Ransomware.live bovenaan, top NL nieuws, en gegarandeerde slots voor @DarkWebInformer en The Register Security
-    addUpTo((x) => (x._nlPriority || 0) >= 4, 5);
-    addUpTo((x) => (x._nlPriority || 0) >= 3, 11);
+    // Selecteer nieuwste NL-meldingen eerst (inclusief Security.NL, NCSC-NL, NOS & NL Ransomware.live), plus internationale slots
+    addUpTo((x) => (x._nlPriority || 0) >= 3, 15);
     addUpTo((x) => String(x.originCountry || '').includes('@DarkWebInformer'), 2);
     addUpTo((x) => String(x.originCountry || '').includes('The Register Security'), 2);
     addUpTo(() => true, Math.max(0, 20 - selectedItems.length));
+
+    // Hersorteer geselecteerde items strikt op NL-focus en daarna nieuwste datum/tijd bovenaan
+    selectedItems.sort((a, b) => {
+      const aNlTier = (a._nlPriority || 0) >= 3 ? 1 : 0;
+      const bNlTier = (b._nlPriority || 0) >= 3 ? 1 : 0;
+      if (bNlTier !== aNlTier) return bNlTier - aNlTier;
+      return (b._sortTs || 0) - (a._sortTs || 0);
+    });
 
     const cleanSelected = selectedItems.slice(0, 20).map(({ _sortTs, _nlPriority, ...cleanItem }) => cleanItem);
 
@@ -625,7 +552,7 @@ export async function GET(_request: Request) {
       headers: {
         ...CORS_HEADERS,
         'Content-Type': 'application/json; charset=utf-8',
-        'Cache-Control': 'public, max-age=0, s-maxage=120, stale-while-revalidate=300',
+        'Cache-Control': 'public, max-age=0, s-maxage=45, stale-while-revalidate=90',
       },
     });
   } catch (err: any) {
