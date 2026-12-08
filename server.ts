@@ -1109,16 +1109,18 @@ app.get('/api/threats/live-sync', async (_req, res) => {
       {
         url: 'https://www.security.nl/rss/headlines.xml',
         sourceLabel: 'Security.NL + Primaire Bronnen (#securitynl)',
-        strictFilter: false,
+        strictFilter: true,
         nlOnlyRansomware: false,
+        isOfficialNlCsirt: false,
         nlPriority: 3,
-        maxItems: 8,
+        maxItems: 10,
       },
       {
         url: 'https://advisories.ncsc.nl/rss/advisories',
         sourceLabel: 'NCSC-NL Advisories',
         strictFilter: false,
         nlOnlyRansomware: false,
+        isOfficialNlCsirt: true,
         nlPriority: 3,
         maxItems: 6,
       },
@@ -1127,6 +1129,7 @@ app.get('/api/threats/live-sync', async (_req, res) => {
         sourceLabel: 'DIVD CSIRT',
         strictFilter: false,
         nlOnlyRansomware: false,
+        isOfficialNlCsirt: true,
         nlPriority: 3,
         maxItems: 4,
       },
@@ -1135,6 +1138,7 @@ app.get('/api/threats/live-sync', async (_req, res) => {
         sourceLabel: 'NOS Nieuws Live',
         strictFilter: true,
         nlOnlyRansomware: false,
+        isOfficialNlCsirt: false,
         nlPriority: 3,
         maxItems: 6,
       },
@@ -1143,6 +1147,7 @@ app.get('/api/threats/live-sync', async (_req, res) => {
         sourceLabel: 'NOS Tech & Cyber',
         strictFilter: true,
         nlOnlyRansomware: false,
+        isOfficialNlCsirt: false,
         nlPriority: 3,
         maxItems: 6,
       },
@@ -1151,6 +1156,7 @@ app.get('/api/threats/live-sync', async (_req, res) => {
         sourceLabel: 'Google News NL Cyber Monitor',
         strictFilter: true,
         nlOnlyRansomware: false,
+        isOfficialNlCsirt: false,
         nlPriority: 3,
         maxItems: 6,
       },
@@ -1159,6 +1165,7 @@ app.get('/api/threats/live-sync', async (_req, res) => {
         sourceLabel: 'CERT-EU Advisories',
         strictFilter: false,
         nlOnlyRansomware: false,
+        isOfficialNlCsirt: false,
         nlPriority: 2,
         maxItems: 3,
       },
@@ -1167,14 +1174,16 @@ app.get('/api/threats/live-sync', async (_req, res) => {
         sourceLabel: 'Ransomware.live (NL Filter)',
         strictFilter: false,
         nlOnlyRansomware: true,
+        isOfficialNlCsirt: false,
         nlPriority: 3,
         maxItems: 5,
       },
       {
         url: 'https://darkwebinformer.com/rss/',
         sourceLabel: '@DarkWebInformer',
-        strictFilter: false,
+        strictFilter: true,
         nlOnlyRansomware: false,
+        isOfficialNlCsirt: false,
         nlPriority: 2,
         maxItems: 3,
       },
@@ -1183,14 +1192,16 @@ app.get('/api/threats/live-sync', async (_req, res) => {
         sourceLabel: 'The Register Security',
         strictFilter: true,
         nlOnlyRansomware: false,
+        isOfficialNlCsirt: false,
         nlPriority: 1,
         maxItems: 3,
       },
       {
         url: 'https://krebsonsecurity.com/feed/',
         sourceLabel: 'KrebsOnSecurity',
-        strictFilter: false,
+        strictFilter: true,
         nlOnlyRansomware: false,
+        isOfficialNlCsirt: false,
         nlPriority: 1,
         maxItems: 2,
       },
@@ -1199,6 +1210,7 @@ app.get('/api/threats/live-sync', async (_req, res) => {
         sourceLabel: 'BleepingComputer',
         strictFilter: true,
         nlOnlyRansomware: false,
+        isOfficialNlCsirt: false,
         nlPriority: 1,
         maxItems: 2,
       },
@@ -1206,9 +1218,33 @@ app.get('/api/threats/live-sync', async (_req, res) => {
 
     const isDutchRelevantText = (textLower: string): boolean =>
       /\b[a-z0-9-]+\.nl\b/.test(textLower) ||
-      /\b(klm|nxp|sidn|vgz|asml|ahold|kpn|odido|ziggo|bunq|aegon|adyen|afas|unit4|nedap|fugro|digid|ncsc|aivd|mivd|vdl|hema|jumbo|eneco|essent|vitens|evides|stedin|alliander|enexis|tennet|gasunie|prorail|achmea|menzis|radboudumc|lumc|umcg|postnl|heineken|randstad|coolblue|wehkamp)\b/.test(textLower) ||
-      /\b(ing bank|ing group|abn amro|rabobank|nn group|zilveren kruis|albert heijn|vodafoneziggo|waternet|bol\.com|wolters kluwer|den haag|the hague|alphen aan den rijn|umc utrecht|amsterdam umc|erasmus mc)\b/.test(textLower) ||
-      /\b(nederland|netherlands|dutch|holland|benelux|amsterdam|rotterdam|utrecht|eindhoven|groningen|tilburg|breda|arnhem|nijmegen|enschede|haarlem|almere|leiden|delft|zwolle|apeldoorn|amersfoort|hilversum|zaandam|veldhoven|maastricht|leeuwarden|venlo|schiphol|surfcert|ams-ix|politie|rijksoverheid|gemeente|ziekenhuis)\b/.test(textLower);
+      /\b(klm|nxp|sidn|vgz|asml|ahold|kpn|odido|ziggo|bunq|aegon|adyen|afas|unit4|nedap|fugro|digid|ncsc|aivd|mivd|vdl|hema|jumbo|eneco|essent|vitens|evides|stedin|alliander|enexis|tennet|gasunie|prorail|achmea|menzis|radboudumc|lumc|umcg|postnl|heineken|randstad|coolblue|wehkamp|uwv|rdw|thtc)\b/.test(textLower) ||
+      /\b(ing bank|ing group|abn amro|rabobank|nn group|zilveren kruis|albert heijn|vodafoneziggo|waternet|bol\.com|wolters kluwer|den haag|the hague|alphen aan den rijn|umc utrecht|amsterdam umc|erasmus mc|leen bakker|cardialysis|action waarschuwt|verzendpartner|openbaar ministerie|autoriteit persoonsgegevens)\b/.test(textLower) ||
+      /\b(nederland|nederlandse|netherlands|dutch|holland|benelux|amsterdam|rotterdam|utrecht|eindhoven|groningen|tilburg|breda|arnhem|nijmegen|enschede|haarlem|almere|leiden|delft|zwolle|apeldoorn|amersfoort|hilversum|zaandam|veldhoven|maastricht|leeuwarden|venlo|schiphol|surfcert|ams-ix|politie|rijksoverheid|belastingdienst|gemeente|ziekenhuis)\b/.test(textLower);
+
+    const isGenuineCyberThreat = (titleRaw: string, descRaw: string): boolean => {
+      const titleLower = titleRaw.toLowerCase();
+      const lower = `${titleRaw} ${descRaw}`.toLowerCase();
+
+      const titleHasHardIncident =
+        /\b(hack|gehackt|hacked|cyberaanval|cyberattack|cyberincident|ransomware|gijzelsoftware|datalek|data breach|data leak|breach|ddos|malware|botnet|infostealer|backdoor|webshell|zero-day|0-day|cve-20\d{2}-\d+|ncsc-20\d{2}-\d+|kwetsbaarheid|kwetsbaarheden|beveiligingslek|lek in|rce|exploit|cobalt strike|offline)\b/.test(titleLower);
+
+      const isNoiseEditorial =
+        /\b(cookiebanner|automatisch updates installeren|virtual agents|verborgen camera|cloudpoortwachters|denkwerk van leerlingen|leeftijdsverificatie|chatcontrole|digital markets act|wetsvoorstel|lanceert ai-model|introduceert ai|apps voor vinden|versleutelde bestanden zijn straks|versleutelde berichten straks niet meer)\b/.test(titleLower) ||
+        (/\b(minister:|staatssecretaris:|brussel wijst|tweede kamer|kamerdebat|eff:|onderzoek:|opinie:|review:|getest:)\b/.test(titleLower) && !titleHasHardIncident);
+
+      if (isNoiseEditorial) return false;
+
+      return (
+        /\b(hack|gehackt|hacken|hackers|hacked|cyberaanval|cyberattack|cyberincident|ransomware|gijzelsoftware|datalek|data breach|data leak|breach|ddos|malware|botnet|infostealer|trojan|backdoor|achterdeur|webshell|spyware|wiper|rootkit|keylogger|phishingcampagne|supplychain|supply-chain|zero-day|0-day|cve-20\d{2}-\d+|ncsc-20\d{2}-\d+|rce|remote code execution|privilege escalation|authenticatie-bypass|auth bypass|sql injection|critical flaw|maximum-severity|cobalt strike|criminal activity|cybercriminaliteit)\b/.test(lower) ||
+        (/\b(kwetsbaarheid|kwetsbaarheden|beveiligingslek|lek in|flaw)\b/.test(lower) &&
+          /\b(patch|patches|gepatcht|verholpen|misbruik|misbruikt|gehackt|aanval|noodupdate|noodpatch|kritiek|ernstig|cisco|microsoft|exchange|ivanti|fortinet|fortra|citrix|vmware|linux|windows|apple|chrome|safari|firefox|nvidia|teamviewer|veeam|zimbra|jetbrains|apache|php|openssl|vpn|firewall|router|server|driver|cloud)\b/.test(lower)) ||
+        (/\b(botnet|servers?|darknet|darkweb|marktplaats|phishing)\b/.test(lower) &&
+          /\b(in beslag genomen|ontmanteld|opgerold|takedown|verstoord|waarschuwt)\b/.test(lower)) ||
+        (/\b(storing|uitgevallen|plat|offline)\b/.test(lower) &&
+          /\b(cyberaanval|ddos|ransomware|schiphol|digid|belastingdienst|ziekenhuis|spoedeisende|bank|ideal|kpn|odido|ns|prorail|tennet|stroomnet)\b/.test(lower))
+      );
+    };
 
     const liveThreats: any[] = [];
     const sources: string[] = [];
@@ -1241,42 +1277,14 @@ app.get('/api/threats/live-sync', async (_req, res) => {
               if (hasExplicitForeignCountryCat) {
                 const strictNlHit =
                   /\b[a-z0-9-]+\.nl\b/.test(lower) ||
-                  /\b(nederland|netherlands|dutch)\b/.test(lower);
+                  /\b(nederland|nederlandse|netherlands|dutch)\b/.test(lower);
                 if (!strictNlHit) return false;
               } else if (!hasNlCategory && !isDutchRelevantText(lower)) {
                 return false;
               }
             }
             if (f.strictFilter) {
-              const hit =
-                lower.includes('hack') ||
-                lower.includes('cyber') ||
-                lower.includes('ransomware') ||
-                lower.includes('datalek') ||
-                lower.includes('ddos') ||
-                lower.includes('kwetsbaarheid') ||
-                lower.includes('supplychain') ||
-                lower.includes('phishing') ||
-                lower.includes('malware') ||
-                lower.includes('breach') ||
-                lower.includes('vulnerability') ||
-                lower.includes('exploit') ||
-                lower.includes('zero-day') ||
-                lower.includes('sql injection') ||
-                lower.includes('pwned') ||
-                lower.includes('infostealer') ||
-                lower.includes('backdoor') ||
-                (lower.includes('storing') &&
-                  (lower.includes('schiphol') ||
-                    lower.includes('paspoort') ||
-                    lower.includes('marechaussee') ||
-                    lower.includes('poortjes') ||
-                    lower.includes('ziekenhuis') ||
-                    lower.includes('bank') ||
-                    lower.includes('digid') ||
-                    lower.includes('kpn') ||
-                    lower.includes('stroom')));
-              if (!hit) return false;
+              if (!isGenuineCyberThreat(item.title, item.description)) return false;
             } else {
               if (lower.includes('cookiebanner') || lower.includes('automatisch updates installeren')) return false;
             }
@@ -1313,68 +1321,57 @@ app.get('/api/threats/live-sync', async (_req, res) => {
                 minute: '2-digit',
               })} CET`;
 
-              let sector = 'TELECOM_EN_INTERNET';
-              let victim = 'Nederlandse & Europese Digitale Infrastructuur';
-              let location = 'Nederland';
-              let severity = 'HOOG';
-
-              if (lower.includes('wolters kluwer') || lower.includes('alphen aan den rijn')) {
-                sector = 'TELECOM_EN_INTERNET';
-                victim = 'Wolters Kluwer N.V. (Alphen aan den Rijn — Software & Professionele Informatie)';
-                location = 'Alphen aan den Rijn, Nederland';
-                severity = 'KRITIEK';
-              } else if (lower.includes('schiphol') || lower.includes('paspoort') || lower.includes('marechaussee') || lower.includes('poortjes')) {
-                sector = 'TRANSPORT_EN_LUCHTVAART';
-                victim = 'Luchthaven Schiphol / Koninklijke Marechaussee Grenscontrole';
-                location = 'Schiphol, Nederland';
-                severity = 'KRITIEK';
-              } else if (lower.includes('albert heijn') || /\bah\b/.test(lower) || lower.includes('supermarkt')) {
-                sector = 'VOEDSEL_EN_AGRO';
-                victim = 'Albert Heijn / Ahold Delhaize & Levensmiddelenketen NL';
-                location = 'Zaandam / Landelijk, Nederland';
-                severity = 'KRITIEK';
-              } else if (lower.includes('rotterdam') || lower.includes('haven')) {
-                sector = 'HAVEN_EN_LOGISTIEK';
-                victim = 'Havenbedrijf Rotterdam & Maritieme Logistiek';
-                location = 'Rotterdam, Nederland';
-                severity = 'KRITIEK';
-              } else if (lower.includes('energie') || lower.includes('acm')) {
-                sector = 'ENERGIE_EN_NETBEHEER';
-                victim = 'Nederlandse Energieleveranciers & Vitale Energiesector';
-                location = 'Nederland';
-                severity =
-                  lower.includes('cyberaanval') ||
-                  lower.includes('datalek') ||
-                  lower.includes('ransomware') ||
-                  lower.includes('hack')
-                    ? 'KRITIEK'
-                    : 'HOOG';
-              } else if (lower.includes('zorg') || lower.includes('ziekenhuis') || lower.includes('patiënt') || lower.includes('apotheek')) {
-                sector = 'ZORG_EN_ZIEKENHUIZEN';
-                victim = 'Nederlandse Zorgsector & Medische Instellingen';
-                location = 'Nederland';
-                severity = 'KRITIEK';
-              } else if (lower.includes('aivd') || lower.includes('politie') || lower.includes('gemeente') || lower.includes('belastingdienst')) {
-                sector = 'RIJKSOVERHEID_EN_DEFENSIE';
-                victim = 'Rijksoverheid, Politie & Publieke Sector NL';
-                location = 'Nederland';
-                severity = 'KRITIEK';
-              } else if (
+              const hasCriticalCyberSignal =
                 f.nlOnlyRansomware ||
                 lower.includes('kritiek') ||
                 lower.includes('supplychain') ||
+                lower.includes('supply-chain') ||
                 lower.includes('rce') ||
                 lower.includes('ransomware') ||
                 lower.includes('hack') ||
                 lower.includes('datalek') ||
                 lower.includes('cyberaanval') ||
+                lower.includes('cyberattack') ||
                 lower.includes('cobalt strike') ||
                 lower.includes('[h/h]') ||
                 lower.includes('[m/h]') ||
                 lower.includes('zero-day') ||
-                lower.includes('exploit')
-              ) {
-                severity = 'KRITIEK';
+                lower.includes('0-day') ||
+                lower.includes('exploit');
+
+              let sector = 'TELECOM_EN_INTERNET';
+              let victim = 'Nederlandse & Europese Digitale Infrastructuur';
+              let location = 'Nederland';
+              const severity = hasCriticalCyberSignal ? 'KRITIEK' : 'HOOG';
+
+              if (lower.includes('wolters kluwer') || lower.includes('alphen aan den rijn')) {
+                sector = 'TELECOM_EN_INTERNET';
+                victim = 'Wolters Kluwer N.V. (Alphen aan den Rijn — Software & Professionele Informatie)';
+                location = 'Alphen aan den Rijn, Nederland';
+              } else if (lower.includes('schiphol') || lower.includes('paspoort') || lower.includes('marechaussee') || lower.includes('poortjes')) {
+                sector = 'TRANSPORT_EN_LUCHTVAART';
+                victim = 'Luchthaven Schiphol / Koninklijke Marechaussee Grenscontrole';
+                location = 'Schiphol, Nederland';
+              } else if (lower.includes('albert heijn') || /\bah\b/.test(lower) || lower.includes('supermarkt')) {
+                sector = 'VOEDSEL_EN_AGRO';
+                victim = 'Albert Heijn / Ahold Delhaize & Levensmiddelenketen NL';
+                location = 'Zaandam / Landelijk, Nederland';
+              } else if (lower.includes('rotterdam') || lower.includes('haven')) {
+                sector = 'HAVEN_EN_LOGISTIEK';
+                victim = 'Havenbedrijf Rotterdam & Maritieme Logistiek';
+                location = 'Rotterdam, Nederland';
+              } else if (lower.includes('energie') || lower.includes('acm')) {
+                sector = 'ENERGIE_EN_NETBEHEER';
+                victim = 'Nederlandse Energieleveranciers & Vitale Energiesector';
+                location = 'Nederland';
+              } else if (lower.includes('zorg') || lower.includes('ziekenhuis') || lower.includes('patiënt') || lower.includes('apotheek')) {
+                sector = 'ZORG_EN_ZIEKENHUIZEN';
+                victim = 'Nederlandse Zorgsector & Medische Instellingen';
+                location = 'Nederland';
+              } else if (lower.includes('aivd') || lower.includes('politie') || lower.includes('gemeente') || lower.includes('belastingdienst')) {
+                sector = 'RIJKSOVERHEID_EN_DEFENSIE';
+                victim = 'Rijksoverheid, Politie & Publieke Sector NL';
+                location = 'Nederland';
               }
 
               const rwMatch = item.title.match(/([a-z0-9_.-]+(?:\s+[a-z0-9_.-]+)?)\s+has just published a new victim\s*:\s*(.+)$/i);
@@ -1411,7 +1408,7 @@ app.get('/api/threats/live-sync', async (_req, res) => {
               ];
 
               const hasNlCategory = item.categories.includes('NL') || item.categories.includes('NETHERLANDS');
-              const isNlMatch = f.nlPriority >= 3 || hasNlCategory || isDutchRelevantText(lower);
+              const isNlMatch = Boolean(f.isOfficialNlCsirt) || hasNlCategory || isDutchRelevantText(lower);
               const isRansomwareFeed =
                 f.nlOnlyRansomware ||
                 lower.includes('ransomware') ||
@@ -1420,7 +1417,7 @@ app.get('/api/threats/live-sync', async (_req, res) => {
 
               liveThreats.push({
                 id: `live-osint-srv-${slug}-${idx}`,
-                _nlPriority: isNlMatch ? 3 : f.nlPriority,
+                _nlPriority: isNlMatch ? 3 : Math.min(2, f.nlPriority),
                 _sortTs: validDate.getTime(),
                 title: `[LIVE] ${item.title}`,
                 threatActor: lower.includes('direwolf')
