@@ -200,7 +200,13 @@ export default function App() {
     }
     return '';
   });
-  const [newsletterFeedbackMsg, setNewsletterFeedbackMsg] = useState<string>('');
+  const [newsletterFeedbackMsg, setNewsletterFeedbackMsg] = useState<string>(() => {
+    if (typeof window !== 'undefined' && localStorage.getItem('bedreigingsmonitor_newsletter_email')) {
+      return `Uw aanmelding voor ${localStorage.getItem('bedreigingsmonitor_newsletter_email')} is actief.`;
+    }
+    return '';
+  });
+  const [newsletterEmailSent, setNewsletterEmailSent] = useState<boolean>(false);
 
   const handleNewsletterSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -214,6 +220,9 @@ export default function App() {
     setNewsletterStatus('submitting');
     setNewsletterFeedbackMsg('');
 
+    let resolvedMsg = `Aanmelding bevestigd voor ${cleanedEmail}.`;
+    let sentEmail = false;
+
     try {
       const res = await fetch('/api/newsletter/subscribe', {
         method: 'POST',
@@ -225,9 +234,12 @@ export default function App() {
       });
       if (res.ok) {
         const data = await res.json();
-        setNewsletterFeedbackMsg(
-          data?.message || 'U bent aangemeld voor de Bedreigingsmonitor.nl nieuwsbrief.'
-        );
+        sentEmail = Boolean(data?.emailSent);
+        resolvedMsg =
+          data?.message ||
+          (sentEmail
+            ? `U bent aangemeld! Er is een bevestigingsmail verstuurd naar ${cleanedEmail}.`
+            : `Aanmelding bevestigd en opgeslagen voor ${cleanedEmail}.`);
       } else {
         const errData = await res.json().catch(() => null);
         if (errData?.error && res.status === 400) {
@@ -246,10 +258,9 @@ export default function App() {
     }
     setSubscribedNewsletterEmail(cleanedEmail);
     setNewsletterEmail('');
+    setNewsletterEmailSent(sentEmail);
+    setNewsletterFeedbackMsg(resolvedMsg);
     setNewsletterStatus('success');
-    if (!newsletterFeedbackMsg) {
-      setNewsletterFeedbackMsg('U bent aangemeld voor de Bedreigingsmonitor.nl nieuwsbrief.');
-    }
   };
 
   // Live OSINT & NCSC-NL Real-time Synchronizer (houdt meldingen 24/7 actueel)
@@ -2621,25 +2632,32 @@ export default function App() {
               </div>
 
               {newsletterStatus === 'success' && subscribedNewsletterEmail ? (
-                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2.5 bg-white border border-emerald-200 rounded-xl px-3.5 py-2.5">
-                  <div className="flex items-center gap-2 text-emerald-800 text-xs sm:text-sm font-semibold">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span>
-                      Aangemeld (<span className="font-mono-code">{subscribedNewsletterEmail}</span> ·{' '}
-                      {newsletterFrequency === 'DIRECT_KRITIEK' ? 'Direct bij kritieke alerts' : 'Dagelijks overzicht'})
-                    </span>
+                <div className="flex flex-col gap-1.5 bg-white border border-emerald-300 rounded-xl px-4 py-3 shadow-xs">
+                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5">
+                    <div className="flex items-center gap-2 text-emerald-800 text-xs sm:text-sm font-bold">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <span>
+                        Aangemeld (<span className="font-mono-code">{subscribedNewsletterEmail}</span> ·{' '}
+                        {newsletterFrequency === 'DIRECT_KRITIEK' ? 'Direct bij kritieke alerts' : 'Dagelijks overzicht'})
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNewsletterStatus('idle');
+                        setNewsletterEmail(subscribedNewsletterEmail);
+                        setNewsletterFeedbackMsg('');
+                      }}
+                      className="text-xs font-semibold text-sky-700 hover:text-sky-900 underline cursor-pointer shrink-0"
+                    >
+                      Wijzigen
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setNewsletterStatus('idle');
-                      setNewsletterEmail(subscribedNewsletterEmail);
-                      setNewsletterFeedbackMsg('');
-                    }}
-                    className="text-xs font-semibold text-sky-700 hover:text-sky-900 underline cursor-pointer shrink-0"
-                  >
-                    Wijzigen
-                  </button>
+                  {newsletterFeedbackMsg && (
+                    <p className={`text-xs ${newsletterEmailSent ? 'text-emerald-700 font-semibold' : 'text-slate-600'}`}>
+                      {newsletterFeedbackMsg}
+                    </p>
+                  )}
                 </div>
               ) : (
                 <form
