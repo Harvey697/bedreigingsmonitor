@@ -2462,6 +2462,85 @@ app.delete('/api/feedback/:id', (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
+// NIEUWSBRIEF AANMELDINGEN ENDPOINT
+// ---------------------------------------------------------------------------
+interface NewsletterSubscriber {
+  email: string;
+  frequency: 'DAGELIJKS' | 'DIRECT_KRITIEK';
+  subscribedAt: string;
+}
+
+const NEWSLETTER_FILE = path.resolve(__dirname, 'newsletter_subscribers.json');
+
+function getNewsletterSubscribers(): NewsletterSubscriber[] {
+  try {
+    if (fs.existsSync(NEWSLETTER_FILE)) {
+      const data = fs.readFileSync(NEWSLETTER_FILE, 'utf-8');
+      const parsed = JSON.parse(data);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch (err) {
+    console.warn('[Nieuwsbrief] Kon newsletter_subscribers.json niet lezen:', err);
+  }
+  return [];
+}
+
+function saveNewsletterSubscribers(list: NewsletterSubscriber[]): void {
+  try {
+    fs.writeFileSync(NEWSLETTER_FILE, JSON.stringify(list, null, 2), 'utf-8');
+  } catch (err) {
+    console.error('[Nieuwsbrief] Fout bij opslaan newsletter_subscribers.json:', err);
+  }
+}
+
+app.post('/api/newsletter/subscribe', (req, res) => {
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  const frequency: 'DAGELIJKS' | 'DIRECT_KRITIEK' =
+    req.body?.frequency === 'DIRECT_KRITIEK' ? 'DIRECT_KRITIEK' : 'DAGELIJKS';
+
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({
+      success: false,
+      error: 'Vul een geldig e-mailadres in.',
+    });
+  }
+
+  const subscribers = getNewsletterSubscribers();
+  const existingIdx = subscribers.findIndex((s) => s.email === email);
+  const record: NewsletterSubscriber = {
+    email,
+    frequency,
+    subscribedAt: new Date().toISOString(),
+  };
+
+  if (existingIdx >= 0) {
+    subscribers[existingIdx] = record;
+  } else {
+    subscribers.unshift(record);
+  }
+  saveNewsletterSubscribers(subscribers);
+
+  return res.status(existingIdx >= 0 ? 200 : 201).json({
+    success: true,
+    alreadySubscribed: existingIdx >= 0,
+    subscriber: record,
+    totalSubscribers: subscribers.length,
+    message:
+      existingIdx >= 0
+        ? 'Uw nieuwsbriefvoorkeur is bijgewerkt.'
+        : 'U bent aangemeld voor de Bedreigingsmonitor.nl nieuwsbrief.',
+  });
+});
+
+app.get('/api/newsletter/subscribe', (_req, res) => {
+  const subscribers = getNewsletterSubscribers();
+  res.json({
+    success: true,
+    totalSubscribers: subscribers.length,
+  });
+});
+
+// ---------------------------------------------------------------------------
 // SEO, SITEMAP, ROBOTS.TXT & RSS 2.0 SYNDICATION ENDPOINTS
 // ---------------------------------------------------------------------------
 const getPublicBaseUrl = (req: express.Request): string => {

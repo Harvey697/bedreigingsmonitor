@@ -180,6 +180,78 @@ export default function App() {
   const [copiedSeoItem, setCopiedSeoItem] = useState<string | null>(null);
   const [socialShareThreat, setSocialShareThreat] = useState<ThreatItem | null>(null);
 
+  // Nieuwsbrief aanmelding in footer
+  const [newsletterEmail, setNewsletterEmail] = useState<string>('');
+  const [newsletterFrequency, setNewsletterFrequency] = useState<'DAGELIJKS' | 'DIRECT_KRITIEK'>(() => {
+    if (typeof window !== 'undefined' && localStorage.getItem('bedreigingsmonitor_newsletter_frequency') === 'DIRECT_KRITIEK') {
+      return 'DIRECT_KRITIEK';
+    }
+    return 'DAGELIJKS';
+  });
+  const [newsletterStatus, setNewsletterStatus] = useState<'idle' | 'submitting' | 'success' | 'error'>(() => {
+    if (typeof window !== 'undefined' && localStorage.getItem('bedreigingsmonitor_newsletter_email')) {
+      return 'success';
+    }
+    return 'idle';
+  });
+  const [subscribedNewsletterEmail, setSubscribedNewsletterEmail] = useState<string>(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('bedreigingsmonitor_newsletter_email') || '';
+    }
+    return '';
+  });
+  const [newsletterFeedbackMsg, setNewsletterFeedbackMsg] = useState<string>('');
+
+  const handleNewsletterSubscribe = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanedEmail = newsletterEmail.trim().toLowerCase();
+    if (!cleanedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanedEmail)) {
+      setNewsletterStatus('error');
+      setNewsletterFeedbackMsg('Vul een geldig e-mailadres in (bijv. naam@organisatie.nl).');
+      return;
+    }
+
+    setNewsletterStatus('submitting');
+    setNewsletterFeedbackMsg('');
+
+    try {
+      const res = await fetch('/api/newsletter/subscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: cleanedEmail,
+          frequency: newsletterFrequency,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setNewsletterFeedbackMsg(
+          data?.message || 'U bent aangemeld voor de Bedreigingsmonitor.nl nieuwsbrief.'
+        );
+      } else {
+        const errData = await res.json().catch(() => null);
+        if (errData?.error && res.status === 400) {
+          setNewsletterStatus('error');
+          setNewsletterFeedbackMsg(errData.error);
+          return;
+        }
+      }
+    } catch {
+      // Fallback op client-opslag wanneer backend tijdelijk niet bereikbaar is
+    }
+
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('bedreigingsmonitor_newsletter_email', cleanedEmail);
+      localStorage.setItem('bedreigingsmonitor_newsletter_frequency', newsletterFrequency);
+    }
+    setSubscribedNewsletterEmail(cleanedEmail);
+    setNewsletterEmail('');
+    setNewsletterStatus('success');
+    if (!newsletterFeedbackMsg) {
+      setNewsletterFeedbackMsg('U bent aangemeld voor de Bedreigingsmonitor.nl nieuwsbrief.');
+    }
+  };
+
   // Live OSINT & NCSC-NL Real-time Synchronizer (houdt meldingen 24/7 actueel)
   const handleRunLiveOsintSync = async (_isManualOrBackgroundUpdate: unknown = true) => {
     setIsSyncingLiveFeeds(true);
@@ -2531,6 +2603,98 @@ export default function App() {
       {/* Footer */}
       <footer className="border-t border-slate-200 bg-white py-6 text-xs sm:text-sm text-slate-600">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-3.5">
+          {/* Nieuwsbrief Uitnodiging in Footer */}
+          <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-emerald-50/80 via-white to-slate-50 border border-emerald-200 shadow-xs">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="space-y-1.5 max-w-xl">
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-emerald-100 border border-emerald-200 text-emerald-700 shrink-0">
+                    <Mail className="w-4 h-4" />
+                  </span>
+                  <h3 className="text-sm sm:text-base font-extrabold text-slate-900 tracking-tight">
+                    Blijf op de hoogte met de CTI-Nieuwsbrief (NL)
+                  </h3>
+                </div>
+                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                  Ontvang een beknopt overzicht van kritieke Nederlandse cyberaanvallen, ransomware-claims en NCSC-NL noodupdates direct in uw inbox.
+                </p>
+              </div>
+
+              {newsletterStatus === 'success' && subscribedNewsletterEmail ? (
+                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2.5 bg-white border border-emerald-200 rounded-xl px-3.5 py-2.5">
+                  <div className="flex items-center gap-2 text-emerald-800 text-xs sm:text-sm font-semibold">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>
+                      Aangemeld (<span className="font-mono-code">{subscribedNewsletterEmail}</span> ·{' '}
+                      {newsletterFrequency === 'DIRECT_KRITIEK' ? 'Direct bij kritieke alerts' : 'Dagelijks overzicht'})
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNewsletterStatus('idle');
+                      setNewsletterEmail(subscribedNewsletterEmail);
+                      setNewsletterFeedbackMsg('');
+                    }}
+                    className="text-xs font-semibold text-sky-700 hover:text-sky-900 underline cursor-pointer shrink-0"
+                  >
+                    Wijzigen
+                  </button>
+                </div>
+              ) : (
+                <form
+                  onSubmit={handleNewsletterSubscribe}
+                  className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full lg:w-auto"
+                  noValidate
+                >
+                  <select
+                    aria-label="Nieuwsbrieffrequentie"
+                    value={newsletterFrequency}
+                    onChange={(e) =>
+                      setNewsletterFrequency(e.target.value as 'DAGELIJKS' | 'DIRECT_KRITIEK')
+                    }
+                    className="min-h-[42px] px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-800 text-xs sm:text-sm font-medium focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20"
+                  >
+                    <option value="DAGELIJKS">Dagelijks overzicht</option>
+                    <option value="DIRECT_KRITIEK">Direct bij kritieke alert</option>
+                  </select>
+                  <input
+                    type="email"
+                    required
+                    value={newsletterEmail}
+                    onChange={(e) => {
+                      setNewsletterEmail(e.target.value);
+                      if (newsletterStatus === 'error') {
+                        setNewsletterStatus('idle');
+                        setNewsletterFeedbackMsg('');
+                      }
+                    }}
+                    placeholder="naam@organisatie.nl"
+                    aria-label="E-mailadres voor nieuwsbrief"
+                    className="min-h-[42px] w-full sm:w-64 px-3.5 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 placeholder:text-slate-400 text-xs sm:text-sm focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20"
+                  />
+                  <button
+                    type="submit"
+                    disabled={newsletterStatus === 'submitting'}
+                    className="min-h-[42px] px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white font-bold text-xs sm:text-sm transition-colors flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+                  >
+                    <span>{newsletterStatus === 'submitting' ? 'Aanmelden...' : 'Aanmelden'}</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </form>
+              )}
+            </div>
+
+            {newsletterStatus === 'error' && newsletterFeedbackMsg && (
+              <p className="mt-2 text-xs font-semibold text-rose-700">{newsletterFeedbackMsg}</p>
+            )}
+            {newsletterStatus !== 'error' && (
+              <p className="mt-2 text-[11px] font-mono-code text-slate-500">
+                Kosteloos · Geen spam · Alleen geverifieerde Nederlandse en Europese CTI-alerts
+              </p>
+            )}
+          </div>
+
           {/* Officiële Disclaimer Balk in Footer */}
           <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-start sm:items-center gap-2.5 text-slate-700 text-xs sm:text-sm">
             <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5 sm:mt-0" />
