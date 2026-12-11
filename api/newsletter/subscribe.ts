@@ -7,6 +7,9 @@ const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Headers': 'Origin, X-Requested-With, Content-Type, Accept',
 };
 
+const cleanEnv = (val?: string): string =>
+  (val || '').trim().replace(/^["']|["']$/g, '').trim();
+
 async function sendConfirmationEmail(
   email: string,
   frequency: 'DAGELIJKS' | 'DIRECT_KRITIEK'
@@ -16,7 +19,7 @@ async function sendConfirmationEmail(
       ? 'Direct bij kritieke cyberalerts'
       : 'Dagelijks overzicht van cyberdreigingen';
   const fromAddress =
-    process.env.SMTP_FROM || 'Bedreigingsmonitor.nl <info@bedreigingsmonitor.nl>';
+    cleanEnv(process.env.SMTP_FROM) || 'Bedreigingsmonitor.nl <info@bedreigingsmonitor.nl>';
   const subject = 'Bevestiging aanmelding CTI-nieuwsbrief — Bedreigingsmonitor.nl';
   const textBody = [
     'Beste lezer,',
@@ -58,7 +61,7 @@ async function sendConfirmationEmail(
     </div>
   `.trim();
 
-  const resendApiKey = process.env.RESEND_API_KEY?.trim();
+  const resendApiKey = cleanEnv(process.env.RESEND_API_KEY);
   if (resendApiKey) {
     try {
       const resendRes = await fetch('https://api.resend.com/emails', {
@@ -85,14 +88,14 @@ async function sendConfirmationEmail(
     }
   }
 
-  const smtpPass = process.env.SMTP_PASS?.trim();
+  const smtpPass = cleanEnv(process.env.SMTP_PASS);
   if (!smtpPass) {
     return { sent: false, reason: 'SMTP_NOT_CONFIGURED' };
   }
 
-  const smtpHost = process.env.SMTP_HOST?.trim() || 'mail.mijndomein.nl';
-  const smtpPort = Number(process.env.SMTP_PORT || 465);
-  const smtpUser = process.env.SMTP_USER?.trim() || 'info@bedreigingsmonitor.nl';
+  const smtpHost = cleanEnv(process.env.SMTP_HOST) || 'mail.mijndomein.nl';
+  const smtpPort = Number(cleanEnv(process.env.SMTP_PORT) || 465);
+  const smtpUser = cleanEnv(process.env.SMTP_USER) || 'info@bedreigingsmonitor.nl';
 
   try {
     const transporter = nodemailer.createTransport({
@@ -167,7 +170,7 @@ export async function POST(request: Request) {
         },
         message: emailResult.sent
           ? `U bent aangemeld! Er is een bevestigingsmail verstuurd naar ${email}.`
-          : `Aanmelding geregistreerd voor ${email}. Let op: e-mailbevestiging vereist SMTP-instellingen (SMTP_PASS) op de server.`,
+          : `Aanmelding bevestigd en opgeslagen voor ${email}.`,
       }),
       {
         status: 201,

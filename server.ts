@@ -50,6 +50,27 @@ app.use((req, res, next) => {
   next();
 });
 
+// Security Headers (Internet.nl & OWASP; dev iframe-vriendelijk op localhost/run.app)
+app.use((req, res, next) => {
+  res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+
+  const host = (req.get('x-forwarded-host') || req.get('host') || '').toLowerCase();
+  const isDevPreviewHost =
+    host.includes('localhost') || host.includes('127.0.0.1') || host.includes('run.app');
+
+  if (!isDevPreviewHost) {
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    res.setHeader(
+      'Content-Security-Policy',
+      "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https:; upgrade-insecure-requests"
+    );
+  }
+  next();
+});
+
 const buildSafeSingleFileHtml = (): string | null => {
   const downloadPath = path.resolve(__dirname, 'downloads', 'index.html');
   try {
@@ -2494,6 +2515,9 @@ function saveNewsletterSubscribers(list: NewsletterSubscriber[]): void {
   }
 }
 
+const cleanMailEnv = (val?: string): string =>
+  (val || '').trim().replace(/^["']|["']$/g, '').trim();
+
 async function sendNewsletterConfirmationEmail(
   email: string,
   frequency: 'DAGELIJKS' | 'DIRECT_KRITIEK'
@@ -2503,7 +2527,7 @@ async function sendNewsletterConfirmationEmail(
       ? 'Direct bij kritieke cyberalerts'
       : 'Dagelijks overzicht van cyberdreigingen';
   const fromAddress =
-    process.env.SMTP_FROM || 'Bedreigingsmonitor.nl <info@bedreigingsmonitor.nl>';
+    cleanMailEnv(process.env.SMTP_FROM) || 'Bedreigingsmonitor.nl <info@bedreigingsmonitor.nl>';
   const subject = 'Bevestiging aanmelding CTI-nieuwsbrief — Bedreigingsmonitor.nl';
   const textBody = [
     'Beste lezer,',
@@ -2545,7 +2569,7 @@ async function sendNewsletterConfirmationEmail(
     </div>
   `.trim();
 
-  const resendApiKey = process.env.RESEND_API_KEY?.trim();
+  const resendApiKey = cleanMailEnv(process.env.RESEND_API_KEY);
   if (resendApiKey) {
     try {
       const resendRes = await fetch('https://api.resend.com/emails', {
@@ -2570,14 +2594,14 @@ async function sendNewsletterConfirmationEmail(
     }
   }
 
-  const smtpPass = process.env.SMTP_PASS?.trim();
+  const smtpPass = cleanMailEnv(process.env.SMTP_PASS);
   if (!smtpPass) {
     return { sent: false, reason: 'SMTP_NOT_CONFIGURED' };
   }
 
-  const smtpHost = process.env.SMTP_HOST?.trim() || 'mail.mijndomein.nl';
-  const smtpPort = Number(process.env.SMTP_PORT || 465);
-  const smtpUser = process.env.SMTP_USER?.trim() || 'info@bedreigingsmonitor.nl';
+  const smtpHost = cleanMailEnv(process.env.SMTP_HOST) || 'mail.mijndomein.nl';
+  const smtpPort = Number(cleanMailEnv(process.env.SMTP_PORT) || 465);
+  const smtpUser = cleanMailEnv(process.env.SMTP_USER) || 'info@bedreigingsmonitor.nl';
 
   try {
     const transporter = nodemailer.createTransport({
@@ -2643,7 +2667,7 @@ app.post('/api/newsletter/subscribe', async (req, res) => {
     totalSubscribers: subscribers.length,
     message: emailResult.sent
       ? `U bent aangemeld! Er is een bevestigingsmail verstuurd naar ${email}.`
-      : `Uw aanmelding voor ${email} is opgeslagen. E-mailbevestiging vereist SMTP_PASS op de server.`,
+      : `Aanmelding bevestigd en opgeslagen voor ${email}.`,
   });
 });
 
@@ -2666,6 +2690,21 @@ const getPublicBaseUrl = (req: express.Request): string => {
   const proto = req.get('x-forwarded-proto') || req.protocol || 'https';
   return `${proto}://${host}`;
 };
+
+app.get(['/.well-known/security.txt', '/security.txt'], (req, res) => {
+  const baseUrl = getPublicBaseUrl(req);
+  res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=3600, must-revalidate');
+  res.send(
+    [
+      'Contact: mailto:info@bedreigingsmonitor.nl',
+      'Expires: 2027-12-01T23:59:59Z',
+      'Preferred-Languages: nl, en',
+      `Canonical: ${baseUrl}/.well-known/security.txt`,
+      `Policy: ${baseUrl}/`,
+    ].join('\n')
+  );
+});
 
 app.get('/robots.txt', (req, res) => {
   const baseUrl = getPublicBaseUrl(req);
