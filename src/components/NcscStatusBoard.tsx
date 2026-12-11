@@ -39,6 +39,25 @@ export interface NcscAdvisoryItem {
 
 const NCSC_ADVISORIES: NcscAdvisoryItem[] = [
   {
+    id: 'ncsc-2026-tls-richtlijn-nov2026',
+    advisoryCode: 'NCSC-TLS-2026 (27 NOV)',
+    title: 'Nieuwe NCSC-NL TLS-beveiligingsrichtlijnen: gebruik van enkel TLS 1.2 "uit te faseren", nieuwe applicatieprofielen & bijgewerkt Post-Quantum (PQC) advies',
+    chanceLevel: 'MIDDEL',
+    damageLevel: 'HOOG',
+    gaugeScore: 84,
+    statusLabel: 'NIEUWE NCSC RICHTLIJN (27 NOV 2026) • TLS 1.2 UITFASEREN & PQC',
+    targetSectors: 'Alle Webservers, Reverse Proxies, API-Gateways, VPN’s, E-mailservers & Cbw/NIS2 Vitale Organisaties',
+    cveRef: 'TLS 1.3 · Enkel TLS 1.2 Uitfaseren · Post-Quantum (X25519MLKEM768 / ML-KEM)',
+    publishedAt: '27 november 2026 (Officiële NCSC-NL TLS-beveiligingsrichtlijnen)',
+    summary:
+      'In de herziene NCSC-NL TLS-beveiligingsrichtlijnen (gebaseerd op informatie t/m 27 november 2026) is het gebruik van uitsluitend TLS 1.2 afgewaardeerd naar "uit te faseren". Daarnaast introduceert het NCSC concrete applicatieprofielen voor veelvoorkomende toepassingen (websites, API’s, mailservers) en zijn de adviezen voor Post-Quantum Cryptografie (PQC) bijgewerkt om gegevens te beschermen tegen "Harvest Now, Decrypt Later".',
+    mitigationSteps: [
+      'Volg de nieuwe NCSC-applicatieprofielen per diensttype en schakel overal TLS 1.3 in als voorkeursprotocol; maak een concreet uitfaseringsplan voor systemen die uitsluitend TLS 1.2 ondersteunen.',
+      'Activeer hybride Post-Quantum sleuteluitwisseling (zoals X25519MLKEM768 / ML-KEM) binnen TLS 1.3 op CDN’s, reverse proxies en loadbalancers (ondersteund door moderne cloud-proxies en browsers).',
+      'Gebruik waar oudere koppelingen tijdelijk TLS 1.2 vereisen alleen sterke AEAD-ciphers (ECDHE met ECDSA/RSA) en voorkom legacy TLS 1.0/1.1 of zwakke parameters.',
+    ],
+  },
+  {
     id: 'ncsc-2026-0421-php2shell',
     advisoryCode: 'NCSC-2026-0421 (UPDATE 27 OKT)',
     title: 'UPDATE PHP2Shell (CVE-2026-109618 & 109619): BNR & IBD/VNG vinden nog ruim 50 kwetsbare Nederlandse gemeentewebsites; CISA plaatst lekken op KEV-lijst & Amazon onthult zero-day misbruik sinds 17 okt',
