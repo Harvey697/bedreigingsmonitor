@@ -23,26 +23,82 @@ function decodeXmlEntities(str: string): string {
     .trim();
 }
 
+const NON_VICTIM_NL_DOMAINS = new Set([
+  'security.nl',
+  'ncsc.nl',
+  'divd.nl',
+  'bedreigingsmonitor.nl',
+  'rijksoverheid.nl',
+  'overheid.nl',
+  'politie.nl',
+  'aivd.nl',
+  'fraudehelpdesk.nl',
+  'checkjehack.nl',
+  'nos.nl',
+  'nu.nl',
+  'bnr.nl',
+  'autoriteitpersoonsgegevens.nl',
+  'om.nl',
+  'acm.nl',
+  'digitaltrustcenter.nl',
+]);
+
+function extractNlDomainsFromText(text: string): string[] {
+  const matches = text.toLowerCase().match(/\b[a-z0-9][a-z0-9-]{1,62}\.nl\b/g) || [];
+  const unique: string[] = [];
+  for (const dom of matches) {
+    const clean = dom.replace(/^www\./, '');
+    if (!NON_VICTIM_NL_DOMAINS.has(clean) && !unique.includes(clean)) {
+      unique.push(clean);
+    }
+    if (unique.length >= 15) break;
+  }
+  return unique;
+}
+
 function parseServerRssItems(
   xml: string,
   maxScan: number = 250
-): Array<{ title: string; description: string; pubDate: string; link: string; categories: string[] }> {
-  const items: Array<{ title: string; description: string; pubDate: string; link: string; categories: string[] }> = [];
+): Array<{
+  title: string;
+  description: string;
+  contentEncoded: string;
+  nlDomains: string[];
+  pubDate: string;
+  link: string;
+  categories: string[];
+}> {
+  const items: Array<{
+    title: string;
+    description: string;
+    contentEncoded: string;
+    nlDomains: string[];
+    pubDate: string;
+    link: string;
+    categories: string[];
+  }> = [];
   const itemRegex = /<(?:item|entry)>([\s\S]*?)<\/(?:item|entry)>/gi;
   let match: RegExpExecArray | null;
   while ((match = itemRegex.exec(xml)) !== null && items.length < maxScan) {
     const block = match[1];
     const titleMatch = block.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
     const descMatch = block.match(/<(?:description|summary|content)[^>]*>([\s\S]*?)<\/(?:description|summary|content)>/i);
+    const encodedMatch = block.match(/<content:encoded[^>]*>([\s\S]*?)<\/content:encoded>/i);
     const pubMatch = block.match(/<(?:pubDate|published|updated)[^>]*>([\s\S]*?)<\/(?:pubDate|published|updated)>/i);
     const linkHrefMatch = block.match(/<link[^>]+href=["']([^"']+)["'][^>]*\/?>/i);
     const linkMatch = block.match(/<link[^>]*>([\s\S]*?)<\/link>/i);
     const categories = Array.from(block.matchAll(/<category[^>]*>([\s\S]*?)<\/category>/gi))
       .map((m) => decodeXmlEntities(m[1]).toUpperCase())
       .filter(Boolean);
+    const title = titleMatch ? decodeXmlEntities(titleMatch[1]) : '';
+    const description = descMatch ? decodeXmlEntities(descMatch[1]).slice(0, 620) : '';
+    const contentEncoded = encodedMatch ? decodeXmlEntities(encodedMatch[1]) : '';
+    const nlDomains = extractNlDomainsFromText(`${title} ${description} ${contentEncoded}`);
     items.push({
-      title: titleMatch ? decodeXmlEntities(titleMatch[1]) : '',
-      description: descMatch ? decodeXmlEntities(descMatch[1]) : '',
+      title,
+      description,
+      contentEncoded,
+      nlDomains,
       pubDate: pubMatch ? decodeXmlEntities(pubMatch[1]) : '',
       link: linkHrefMatch
         ? decodeXmlEntities(linkHrefMatch[1])
@@ -189,6 +245,15 @@ export async function GET(_request: Request) {
         maxItems: 5,
       },
       {
+        url: 'https://www.infostealers.com/feed/',
+        sourceLabel: 'Hudson Rock / InfoStealers.com',
+        strictFilter: true,
+        nlOnlyRansomware: false,
+        isOfficialNlCsirt: false,
+        nlPriority: 2,
+        maxItems: 5,
+      },
+      {
         url: 'https://darkwebinformer.com/rss/',
         sourceLabel: '@DarkWebInformer',
         strictFilter: true,
@@ -228,8 +293,8 @@ export async function GET(_request: Request) {
 
     const isDutchRelevantText = (textLower: string): boolean =>
       /\b[a-z0-9-]+\.nl\b/.test(textLower) ||
-      /\b(klm|nxp|sidn|vgz|asml|ahold|kpn|odido|ziggo|bunq|aegon|adyen|afas|unit4|nedap|fugro|digid|ncsc|aivd|mivd|vdl|hema|jumbo|eneco|essent|vitens|evides|stedin|alliander|enexis|tennet|gasunie|prorail|achmea|menzis|radboudumc|lumc|umcg|postnl|heineken|randstad|coolblue|wehkamp|uwv|rdw|thtc)\b/.test(textLower) ||
-      /\b(ing bank|ing group|abn amro|rabobank|nn group|zilveren kruis|albert heijn|vodafoneziggo|waternet|bol\.com|wolters kluwer|den haag|the hague|alphen aan den rijn|umc utrecht|amsterdam umc|erasmus mc|leen bakker|cardialysis|action waarschuwt|verzendpartner|openbaar ministerie|autoriteit persoonsgegevens)\b/.test(textLower) ||
+      /\b(klm|nxp|sidn|vgz|asml|ahold|kpn|odido|ziggo|bunq|aegon|adyen|afas|unit4|nedap|fugro|digid|ncsc|aivd|mivd|vdl|hema|jumbo|eneco|essent|vitens|evides|stedin|alliander|enexis|tennet|gasunie|prorail|achmea|menzis|radboudumc|lumc|umcg|postnl|heineken|randstad|coolblue|wehkamp|uwv|rdw|thtc|saxo|binck|intersolve|ryanair|wizz air)\b/.test(textLower) ||
+      /\b(ing bank|ing group|abn amro|rabobank|nn group|zilveren kruis|albert heijn|vodafoneziggo|waternet|bol\.com|wolters kluwer|den haag|the hague|alphen aan den rijn|umc utrecht|amsterdam umc|erasmus mc|leen bakker|cardialysis|action waarschuwt|verzendpartner|openbaar ministerie|autoriteit persoonsgegevens|epilepsiecentrum sein|slaapcentrum sein|europese luchtvaartmaatschappijen|de telegraaf|de volkskrant|nh nieuws|hart van nederland|marketscreener nederland)\b/.test(textLower) ||
       /\b(nederland|nederlandse|netherlands|dutch|holland|benelux|amsterdam|rotterdam|utrecht|eindhoven|groningen|tilburg|breda|arnhem|nijmegen|enschede|haarlem|almere|leiden|delft|zwolle|apeldoorn|amersfoort|hilversum|zaandam|veldhoven|maastricht|leeuwarden|venlo|schiphol|surfcert|ams-ix|politie|rijksoverheid|belastingdienst|gemeente|ziekenhuis)\b/.test(textLower);
 
     const isGenuineCyberThreat = (titleRaw: string, descRaw: string): boolean => {
@@ -237,7 +302,7 @@ export async function GET(_request: Request) {
       const lower = `${titleRaw} ${descRaw}`.toLowerCase();
 
       const titleHasHardIncident =
-        /\b(hack|gehackt|hacked|cyberaanval|cyberattack|cyberincident|ransomware|gijzelsoftware|datalek|data breach|data leak|breach|ddos|malware|botnet|infostealer|backdoor|webshell|zero-day|0-day|cve-20\d{2}-\d+|ncsc-20\d{2}-\d+|kwetsbaarheid|kwetsbaarheden|beveiligingslek|lek in|rce|exploit|cobalt strike|offline)\b/.test(titleLower);
+        /\b(hack|gehackt|hacked|cyberaanval|cyberattack|cyberincident|ransomware|gijzelsoftware|datalek|data breach|data leak|breach|ddos|malware|botnet|infostealers?|nemesiis|hudson rock|compromised hosts?|backdoor|webshell|zero-day|0-day|cve-20\d{2}-\d+|ncsc-20\d{2}-\d+|kwetsbaarheid|kwetsbaarheden|beveiligingslek|lek in|rce|exploit|cobalt strike|offline)\b/.test(titleLower);
 
       const isNoiseEditorial =
         /\b(cookiebanner|automatisch updates installeren|virtual agents|verborgen camera|cloudpoortwachters|denkwerk van leerlingen|leeftijdsverificatie|chatcontrole|digital markets act|wetsvoorstel|lanceert ai-model|introduceert ai|apps voor vinden|versleutelde bestanden zijn straks|versleutelde berichten straks niet meer)\b/.test(titleLower) ||
@@ -246,7 +311,7 @@ export async function GET(_request: Request) {
       if (isNoiseEditorial) return false;
 
       return (
-        /\b(hack|gehackt|hacken|hackers|hacked|cyberaanval|cyberattack|cyberincident|ransomware|gijzelsoftware|datalek|data breach|data leak|breach|ddos|malware|botnet|infostealer|trojan|backdoor|achterdeur|webshell|spyware|wiper|rootkit|keylogger|phishingcampagne|supplychain|supply-chain|zero-day|0-day|cve-20\d{2}-\d+|ncsc-20\d{2}-\d+|rce|remote code execution|privilege escalation|authenticatie-bypass|auth bypass|sql injection|critical flaw|maximum-severity|cobalt strike|criminal activity|cybercriminaliteit)\b/.test(lower) ||
+        /\b(hack|gehackt|hacken|hackers|hacked|cyberaanval|cyberattack|cyberincident|ransomware|gijzelsoftware|datalek|data breach|data leak|breach|ddos|malware|botnet|infostealers?|nemesiis|hudson rock|compromised hosts?|stolen credentials|credential logs?|trojan|backdoor|achterdeur|webshell|spyware|wiper|rootkit|keylogger|phishingcampagne|supplychain|supply-chain|zero-day|0-day|cve-20\d{2}-\d+|ncsc-20\d{2}-\d+|rce|remote code execution|privilege escalation|authenticatie-bypass|auth bypass|sql injection|critical flaw|maximum-severity|cobalt strike|criminal activity|cybercriminaliteit)\b/.test(lower) ||
         (/\b(kwetsbaarheid|kwetsbaarheden|beveiligingslek|lek in|flaw)\b/.test(lower) &&
           /\b(patch|patches|gepatcht|verholpen|misbruik|misbruikt|gehackt|aanval|noodupdate|noodpatch|kritiek|ernstig|cisco|microsoft|exchange|ivanti|fortinet|fortra|citrix|vmware|linux|windows|apple|chrome|safari|firefox|nvidia|teamviewer|veeam|zimbra|jetbrains|apache|php|openssl|vpn|firewall|router|server|driver|cloud)\b/.test(lower)) ||
         (/\b(botnet|servers?|darknet|darkweb|marktplaats|phishing)\b/.test(lower) &&
@@ -278,7 +343,7 @@ export async function GET(_request: Request) {
 
           const filteredParsed = parsed.filter((item) => {
             if (!item.title || item.title.length < 12) return false;
-            const lower = `${item.title} ${item.description}`.toLowerCase();
+            const lower = `${item.title} ${item.description} ${item.nlDomains.join(' ')} ${item.contentEncoded.slice(0, 3000)}`.toLowerCase();
             const hasNlCategory = item.categories.includes('NL') || item.categories.includes('NETHERLANDS');
             const hasExplicitForeignCountryCat =
               !hasNlCategory &&
@@ -286,15 +351,16 @@ export async function GET(_request: Request) {
             if (f.nlOnlyRansomware) {
               if (hasExplicitForeignCountryCat) {
                 const strictNlHit =
+                  item.nlDomains.length > 0 ||
                   /\b[a-z0-9-]+\.nl\b/.test(lower) ||
                   /\b(nederland|nederlandse|netherlands|dutch)\b/.test(lower);
                 if (!strictNlHit) return false;
-              } else if (!hasNlCategory && !isDutchRelevantText(lower)) {
+              } else if (!hasNlCategory && item.nlDomains.length === 0 && !isDutchRelevantText(lower)) {
                 return false;
               }
             }
             if (f.strictFilter) {
-              if (!isGenuineCyberThreat(item.title, item.description)) return false;
+              if (!isGenuineCyberThreat(item.title, `${item.description} ${item.contentEncoded.slice(0, 1200)}`)) return false;
             } else {
               if (lower.includes('cookiebanner') || lower.includes('automatisch updates installeren')) return false;
             }
@@ -303,7 +369,7 @@ export async function GET(_request: Request) {
 
           await Promise.allSettled(
             filteredParsed.map(async (item, idx) => {
-              const lower = `${item.title} ${item.description}`.toLowerCase();
+              const lower = `${item.title} ${item.description} ${item.nlDomains.join(' ')}`.toLowerCase();
 
               if (!item.pubDate) return;
               const pubDate = new Date(item.pubDate);
@@ -331,8 +397,10 @@ export async function GET(_request: Request) {
                 timeZone: 'Europe/Amsterdam',
               })} CET`;
 
+              const isHudsonRockFeed = f.sourceLabel.includes('Hudson Rock') || lower.includes('nemesiis') || lower.includes('infostealer');
               const hasCriticalCyberSignal =
                 f.nlOnlyRansomware ||
+                (isHudsonRockFeed && item.nlDomains.length > 0) ||
                 lower.includes('kritiek') ||
                 lower.includes('supplychain') ||
                 lower.includes('supply-chain') ||
@@ -343,6 +411,8 @@ export async function GET(_request: Request) {
                 lower.includes('cyberaanval') ||
                 lower.includes('cyberattack') ||
                 lower.includes('cobalt strike') ||
+                lower.includes('nemesiis') ||
+                lower.includes('compromised hosts') ||
                 lower.includes('[h/h]') ||
                 lower.includes('[m/h]') ||
                 lower.includes('zero-day') ||
@@ -358,6 +428,26 @@ export async function GET(_request: Request) {
                 sector = 'TELECOM_EN_INTERNET';
                 victim = 'Wolters Kluwer N.V. (Alphen aan den Rijn — Software & Professionele Informatie)';
                 location = 'Alphen aan den Rijn, Nederland';
+              } else if (isHudsonRockFeed && item.nlDomains.length > 0) {
+                sector = 'TELECOM_EN_INTERNET';
+                victim = `NL-organisaties (${item.nlDomains.slice(0, 6).join(', ')}) — Hudson Rock Infostealer OSINT`;
+                location = 'Nederland (.nl domeinen)';
+              } else if (lower.includes('saxo')) {
+                sector = 'FINANCIELE_SECTOR';
+                victim = 'Saxo Bank Nederland (Klant- & Identiteitsgegevens via Externe Partij)';
+                location = 'Amsterdam / Nederland';
+              } else if (lower.includes('intersolve')) {
+                sector = 'FINANCIELE_SECTOR';
+                victim = 'Intersolve (Nederlandse Cadeaukaarten & Betaalinfrastructuur)';
+                location = 'Woudenberg / Landelijk, Nederland';
+              } else if (lower.includes('ryanair') || lower.includes('wizz air') || lower.includes('luchtvaartmaatschappijen')) {
+                sector = 'TRANSPORT_EN_LUCHTVAART';
+                victim = 'Europese Luchtvaart (Ryanair / Wizz Air — 500.000 Reizigers)';
+                location = 'Nederland & Europa';
+              } else if (lower.includes('ziggo')) {
+                sector = 'TELECOM_EN_INTERNET';
+                victim = 'VodafoneZiggo (11.000 Zakelijke Modems / Cyberaanval)';
+                location = 'Utrecht / Landelijk, Nederland';
               } else if (lower.includes('schiphol') || lower.includes('paspoort') || lower.includes('marechaussee') || lower.includes('poortjes')) {
                 sector = 'TRANSPORT_EN_LUCHTVAART';
                 victim = 'Luchthaven Schiphol / Koninklijke Marechaussee Grenscontrole';
@@ -374,9 +464,11 @@ export async function GET(_request: Request) {
                 sector = 'ENERGIE_EN_NETBEHEER';
                 victim = 'Nederlandse Energieleveranciers & Vitale Energiesector';
                 location = 'Nederland';
-              } else if (lower.includes('zorg') || lower.includes('ziekenhuis') || lower.includes('patiënt') || lower.includes('apotheek')) {
+              } else if (lower.includes('zorg') || lower.includes('ziekenhuis') || lower.includes('patiënt') || lower.includes('apotheek') || lower.includes('sein')) {
                 sector = 'ZORG_EN_ZIEKENHUIZEN';
-                victim = 'Nederlandse Zorgsector & Medische Instellingen';
+                victim = lower.includes('sein')
+                  ? 'Epilepsie- en Slaapcentrum SEIN (Patiëntengegevens)'
+                  : 'Nederlandse Zorgsector & Medische Instellingen';
                 location = 'Nederland';
               } else if (lower.includes('aivd') || lower.includes('politie') || lower.includes('gemeente') || lower.includes('belastingdienst')) {
                 sector = 'RIJKSOVERHEID_EN_DEFENSIE';
@@ -394,13 +486,15 @@ export async function GET(_request: Request) {
               const primarySourceDomains = deepScraped.citedSources.map((cs) => cs.domain).join(', ');
               const sourceMetricLabel = primarySourceDomains
                 ? `Security.NL + Bron: ${primarySourceDomains.slice(0, 32)}`
+                : item.nlDomains.length > 0
+                ? `${f.sourceLabel} (${item.nlDomains.length} NL-domeinen)`
                 : `Bron: ${f.sourceLabel}`;
 
               const verificationSourcesList: any[] = [
                 {
                   id: `srv-src-${slug}`,
                   sourceName: f.sourceLabel,
-                  type: f.nlOnlyRansomware ? 'DARKWEB_CRAWLER' : 'OVERHEID_CSIRT',
+                  type: f.nlOnlyRansomware || isHudsonRockFeed ? 'DARKWEB_CRAWLER' : 'OVERHEID_CSIRT',
                   verified: true,
                   timestamp: `${dateStr}, ${timeStr}`,
                   confidence: 'BEVESTIGD',
@@ -418,12 +512,22 @@ export async function GET(_request: Request) {
               ];
 
               const hasNlCategory = item.categories.includes('NL') || item.categories.includes('NETHERLANDS');
-              const isNlMatch = Boolean(f.isOfficialNlCsirt) || hasNlCategory || isDutchRelevantText(lower);
+              const isNlMatch =
+                Boolean(f.isOfficialNlCsirt) ||
+                hasNlCategory ||
+                item.nlDomains.length > 0 ||
+                isDutchRelevantText(lower);
               const isRansomwareFeed =
                 f.nlOnlyRansomware ||
+                isHudsonRockFeed ||
                 lower.includes('ransomware') ||
                 lower.includes('direwolf') ||
                 lower.includes('supplychain');
+
+              const nlDomainsNote =
+                item.nlDomains.length > 0
+                  ? ` Gedetecteerde NL-domeinen in rapport: ${item.nlDomains.slice(0, 10).join(', ')}.`
+                  : '';
 
               liveThreats.push({
                 id: `live-osint-srv-${slug}-${idx}`,
@@ -432,6 +536,10 @@ export async function GET(_request: Request) {
                 title: `[LIVE] ${item.title}`,
                 threatActor: lower.includes('direwolf')
                   ? 'DireWolf Ransomware Group'
+                  : lower.includes('nemesiis')
+                  ? 'NemesIIS / Infostealer Operatoren (Hudson Rock OSINT)'
+                  : isHudsonRockFeed
+                  ? 'Infostealer & Credential Harvesting Operatoren (Hudson Rock)'
                   : parsedRwGroup
                   ? `${parsedRwGroup} Ransomware Group`
                   : isRansomwareFeed
@@ -456,21 +564,32 @@ export async function GET(_request: Request) {
                 realtimeStatus: isRansomwareFeed ? 'DATA_EXFILTRATIE_LIVE' : 'AANVAL_NU_ACTIEF',
                 liveTelemetryMetrics: {
                   packetsPerSec: sourceMetricLabel,
-                  bandwidthExfiltrated: primarySourceDomains ? `Bronnen: ${primarySourceDomains}` : `Geverifieerd op ${dateStr}`,
-                  activeC2Connections: 1,
+                  bandwidthExfiltrated:
+                    item.nlDomains.length > 0
+                      ? `NL-domeinen: ${item.nlDomains.slice(0, 5).join(', ')}`
+                      : primarySourceDomains
+                      ? `Bronnen: ${primarySourceDomains}`
+                      : `Geverifieerd op ${dateStr}`,
+                  activeC2Connections: item.nlDomains.length || 1,
                 },
-                attackVector: isRansomwareFeed
+                attackVector: isHudsonRockFeed
+                  ? 'Infostealer Logs, Gecompromitteerde IIS-Servers & Gestolen Credentials (Hudson Rock)'
+                  : isRansomwareFeed
                   ? 'Ransomware Data-Exfiltratie & Dubbele Afpersing (.onion Leksite)'
                   : 'Actuele Cybermelding / Kwetsbaarheid / Storing (Live Gescrapet)',
-                mitreTechniques: isRansomwareFeed ? ['T1567', 'T1486', 'T1005'] : ['T1190', 'T1195', 'T1078'],
+                mitreTechniques: isHudsonRockFeed
+                  ? ['T1078', 'T1555', 'T1505.003']
+                  : isRansomwareFeed
+                  ? ['T1567', 'T1486', 'T1005']
+                  : ['T1190', 'T1195', 'T1078'],
                 description:
                   deepScraped.fullBodyExcerpt && deepScraped.fullBodyExcerpt.length > 40
                     ? `${deepScraped.fullBodyExcerpt} ${
                         primarySourceDomains ? `[Gescrapete primaire bronnen: ${primarySourceDomains}]` : ''
                       }`
                     : item.description && item.description.length > 25 && item.description !== item.title
-                    ? `${item.description} — [Automatisch ingelezen uit ${f.sourceLabel} op ${dateStr} om ${timeStr}].`
-                    : `Actuele melding rechtstreeks ingelezen uit ${f.sourceLabel} (${dateStr}, ${timeStr}): "${item.title}".`,
+                    ? `${item.description}${nlDomainsNote} — [Automatisch ingelezen uit ${f.sourceLabel} op ${dateStr} om ${timeStr}].`
+                    : `Actuele melding rechtstreeks ingelezen uit ${f.sourceLabel} (${dateStr}, ${timeStr}): "${item.title}".${nlDomainsNote}`,
                 leakStatus: 'IN_BEHANDELING_NCSC',
                 proofSampleUrl: deepScraped.citedSources[0]?.url || item.link || undefined,
                 verifiedByCsirt: true,

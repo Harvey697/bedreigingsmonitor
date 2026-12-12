@@ -75,6 +75,7 @@ import { VisitorFeedbackManager } from './components/VisitorFeedbackManager';
 import { VisitorFeedbackModal } from './components/VisitorFeedbackModal';
 import { NcscStatusBoard } from './components/NcscStatusBoard';
 import { AilNetherlandsIntegration } from './components/AilNetherlandsIntegration';
+import { HudsonRockDomainScanner } from './components/HudsonRockDomainScanner';
 import { DutchCyberResilienceHub } from './components/DutchCyberResilienceHub';
 import { NcscCwnMeasuresPortal } from './components/NcscCwnMeasuresPortal';
 import { GitHubPushModal } from './components/GitHubPushModal';
@@ -2128,8 +2129,13 @@ export default function App() {
           <DutchCyberResilienceHub compactOnHome={false} />
         )}
 
-        {/* Tab: AIL-Project Nederland (CIRCL Analysis of Information Leaks) */}
-        {activeTab === 'AIL_NL_ANALYZER' && <AilNetherlandsIntegration />}
+        {/* Tab: AIL-Project Nederland (CIRCL Analysis of Information Leaks) & Hudson Rock */}
+        {activeTab === 'AIL_NL_ANALYZER' && (
+          <div className="space-y-6">
+            <HudsonRockDomainScanner />
+            <AilNetherlandsIntegration />
+          </div>
+        )}
 
         {/* Tab: Criminologische Nexus (Drugshandel, Darknetmarkten, Fraude en Cybercriminaliteit) */}
         {activeTab === 'CRIMINELE_NEXUS' && (
@@ -2176,10 +2182,13 @@ export default function App() {
 
         {/* Tab 4: Dark Web Forums & Underground Chatter */}
         {activeTab === 'DARKWEB_FORUMS' && (
-          <DarkwebChatterMonitor
-            onAnalyzeChatterWithAi={handleAnalyzeChatterWithAi}
-            onTestTierSound={(tier) => playTierSound(tier)}
-          />
+          <div className="space-y-6">
+            <HudsonRockDomainScanner />
+            <DarkwebChatterMonitor
+              onAnalyzeChatterWithAi={handleAnalyzeChatterWithAi}
+              onTestTierSound={(tier) => playTierSound(tier)}
+            />
+          </div>
         )}
 
         {/* Tab 3: Dutch Vital Infrastructure granular overview */}
