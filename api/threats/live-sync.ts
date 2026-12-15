@@ -182,6 +182,15 @@ export async function GET(_request: Request) {
         maxItems: 10,
       },
       {
+        url: 'https://www.computable.nl/feed/',
+        sourceLabel: 'Computable.nl Security & Risk',
+        strictFilter: true,
+        nlOnlyRansomware: false,
+        isOfficialNlCsirt: false,
+        nlPriority: 3,
+        maxItems: 5,
+      },
+      {
         url: 'https://advisories.ncsc.nl/rss/advisories',
         sourceLabel: 'NCSC-NL Advisories',
         strictFilter: false,
@@ -293,7 +302,7 @@ export async function GET(_request: Request) {
 
     const isDutchRelevantText = (textLower: string): boolean =>
       /\b[a-z0-9-]+\.nl\b/.test(textLower) ||
-      /\b(klm|nxp|sidn|vgz|asml|ahold|kpn|odido|ziggo|bunq|aegon|adyen|afas|unit4|nedap|fugro|digid|ncsc|aivd|mivd|vdl|hema|jumbo|eneco|essent|vitens|evides|stedin|alliander|enexis|tennet|gasunie|prorail|achmea|menzis|radboudumc|lumc|umcg|postnl|heineken|randstad|coolblue|wehkamp|uwv|rdw|thtc|saxo|binck|intersolve|ryanair|wizz air)\b/.test(textLower) ||
+      /\b(klm|nxp|sidn|vgz|asml|ahold|kpn|odido|ziggo|bunq|aegon|adyen|afas|unit4|nedap|fugro|digid|ncsc|aivd|mivd|vdl|hema|jumbo|eneco|essent|vitens|evides|stedin|alliander|enexis|tennet|gasunie|prorail|achmea|menzis|radboudumc|lumc|umcg|postnl|heineken|randstad|coolblue|wehkamp|uwv|rdw|thtc|saxo|binck|intersolve|ryanair|wizz air|m00nservice)\b/.test(textLower) ||
       /\b(ing bank|ing group|abn amro|rabobank|nn group|zilveren kruis|albert heijn|vodafoneziggo|waternet|bol\.com|wolters kluwer|den haag|the hague|alphen aan den rijn|umc utrecht|amsterdam umc|erasmus mc|leen bakker|cardialysis|action waarschuwt|verzendpartner|openbaar ministerie|autoriteit persoonsgegevens|epilepsiecentrum sein|slaapcentrum sein|europese luchtvaartmaatschappijen|de telegraaf|de volkskrant|nh nieuws|hart van nederland|marketscreener nederland)\b/.test(textLower) ||
       /\b(nederland|nederlandse|netherlands|dutch|holland|benelux|amsterdam|rotterdam|utrecht|eindhoven|groningen|tilburg|breda|arnhem|nijmegen|enschede|haarlem|almere|leiden|delft|zwolle|apeldoorn|amersfoort|hilversum|zaandam|veldhoven|maastricht|leeuwarden|venlo|schiphol|surfcert|ams-ix|politie|rijksoverheid|belastingdienst|gemeente|ziekenhuis)\b/.test(textLower);
 
@@ -470,6 +479,10 @@ export async function GET(_request: Request) {
                   ? 'Epilepsie- en Slaapcentrum SEIN (Patiëntengegevens)'
                   : 'Nederlandse Zorgsector & Medische Instellingen';
                 location = 'Nederland';
+              } else if (lower.includes('akira') && (lower.includes('politie') || lower.includes('m00nservice'))) {
+                sector = 'TELECOM_EN_INTERNET';
+                victim = 'Akira Ransomware-Infrastructuur & Bulletproof Hoster m00nservice (NL Takedown)';
+                location = 'Nederland (Politie Team Cybercrime Takedown)';
               } else if (lower.includes('aivd') || lower.includes('politie') || lower.includes('gemeente') || lower.includes('belastingdienst')) {
                 sector = 'RIJKSOVERHEID_EN_DEFENSIE';
                 victim = 'Rijksoverheid, Politie & Publieke Sector NL';

@@ -1,7 +1,7 @@
 import { ThreatItem, VitalSectorNL, ThreatSeverity, ThreatOrigin } from '../types/threat';
 
-const LIVE_OSINT_STORAGE_KEY = 'bedreigingsmonitor_live_osint_threats_v32';
-const LIVE_OSINT_META_KEY = 'bedreigingsmonitor_live_osint_meta_v32';
+const LIVE_OSINT_STORAGE_KEY = 'bedreigingsmonitor_live_osint_threats_v33';
+const LIVE_OSINT_META_KEY = 'bedreigingsmonitor_live_osint_meta_v33';
 
 export interface LiveSyncStatus {
   lastSyncedAt: string;
@@ -197,6 +197,17 @@ export const CONNECTED_THREAT_SOURCES: ConnectedThreatSource[] = [
     websiteUrl: 'https://www.security.nl',
     description: 'Live RSS- én artikel-scraper van Security.NL inclusief automatische extractie van achterliggende primaire bronnen (Politie.nl, AIVD, ACM, NCSC-NL, Palo Alto PSIRT, Bitonic & CISA).',
     syncMethod: 'Deep-Scrape RSS + Primaire Bronnen',
+    status: 'ACTIEF',
+  },
+  {
+    id: 'src-computable-nl',
+    name: 'Computable.nl (Security & Risk)',
+    category: 'NL_SECURITY_MEDIA',
+    countryFlag: '🇳🇱',
+    feedUrl: 'https://www.computable.nl/feed/',
+    websiteUrl: 'https://www.computable.nl',
+    description: 'Nederlands ICT-vakblad met actuele berichtgeving over ransomware-takedowns (Politie/Akira), vitale infra, CSIRT/SURFcert, DORA/NIS2 en enterprise-incidenten.',
+    syncMethod: 'Auto-Sync RSS Feed (NL Security Filter)',
     status: 'ACTIEF',
   },
   {
@@ -580,6 +591,9 @@ export function getThreatTopicFingerprint(t: {
   }
   if (combined.includes('epilepsie') || combined.includes('slaapcentrum sein') || /\bsein\b/.test(combined)) {
     return 'topic-sein-epilepsiecentrum-2026';
+  }
+  if (combined.includes('akira') && (combined.includes('politie') || combined.includes('m00nservice'))) {
+    return 'topic-politie-akira-m00nservice-2026';
   }
 
   return (t.title || t.id || '')
@@ -1086,7 +1100,7 @@ function parseFeedDate(raw?: string): Date | null {
 function isDutchFocusedText(textLower: string): boolean {
   return (
     /\b[a-z0-9-]+\.nl\b/.test(textLower) ||
-    /\b(klm|nxp|sidn|vgz|asml|ahold|kpn|odido|ziggo|bunq|aegon|adyen|afas|unit4|nedap|fugro|digid|ncsc|aivd|mivd|vdl|hema|jumbo|eneco|essent|vitens|evides|stedin|alliander|enexis|tennet|gasunie|prorail|achmea|menzis|radboudumc|lumc|umcg|postnl|heineken|randstad|coolblue|wehkamp|uwv|rdw|thtc|saxo|binck|intersolve|ryanair|wizz air)\b/.test(textLower) ||
+    /\b(klm|nxp|sidn|vgz|asml|ahold|kpn|odido|ziggo|bunq|aegon|adyen|afas|unit4|nedap|fugro|digid|ncsc|aivd|mivd|vdl|hema|jumbo|eneco|essent|vitens|evides|stedin|alliander|enexis|tennet|gasunie|prorail|achmea|menzis|radboudumc|lumc|umcg|postnl|heineken|randstad|coolblue|wehkamp|uwv|rdw|thtc|saxo|binck|intersolve|ryanair|wizz air|m00nservice)\b/.test(textLower) ||
     /\b(ing bank|ing group|abn amro|rabobank|nn group|zilveren kruis|albert heijn|vodafoneziggo|waternet|bol\.com|wolters kluwer|den haag|the hague|alphen aan den rijn|umc utrecht|amsterdam umc|erasmus mc|leen bakker|cardialysis|action waarschuwt|verzendpartner|openbaar ministerie|autoriteit persoonsgegevens|epilepsiecentrum sein|slaapcentrum sein|europese luchtvaartmaatschappijen|de telegraaf|de volkskrant|nh nieuws|hart van nederland|marketscreener nederland)\b/.test(textLower) ||
     /\b(nederland|nederlandse|netherlands|dutch|holland|benelux|amsterdam|rotterdam|utrecht|eindhoven|groningen|tilburg|breda|arnhem|nijmegen|enschede|haarlem|almere|leiden|delft|zwolle|apeldoorn|amersfoort|hilversum|zaandam|veldhoven|maastricht|leeuwarden|venlo|schiphol|surfcert|ams-ix|politie|rijksoverheid|belastingdienst|gemeente|ziekenhuis)\b/.test(textLower)
   );
@@ -2723,6 +2737,7 @@ export async function syncLiveThreatFeeds(): Promise<{
   // 2. Browser-Direct Multi-Source RSS Sync (Focus op Nederlandse bronnen; Ransomware.live beperkt tot NL)
   const rssSources = [
     { url: 'https://www.security.nl/rss/headlines.xml', label: 'Security.NL', strict: true, nlOnlyRansomware: false, isOfficialNlCsirt: false, nlPriority: 3, maxItems: 6 },
+    { url: 'https://www.computable.nl/feed/', label: 'Computable.nl Security & Risk', strict: true, nlOnlyRansomware: false, isOfficialNlCsirt: false, nlPriority: 3, maxItems: 5 },
     { url: 'https://advisories.ncsc.nl/rss/advisories', label: 'NCSC-NL Advisories', strict: false, nlOnlyRansomware: false, isOfficialNlCsirt: true, nlPriority: 3, maxItems: 5 },
     { url: 'https://csirt.divd.nl/feed.xml', label: 'DIVD CSIRT', strict: false, nlOnlyRansomware: false, isOfficialNlCsirt: true, nlPriority: 3, maxItems: 4 },
     { url: 'https://feeds.nos.nl/nosnieuwstech', label: 'NOS Tech & Cyber', strict: true, nlOnlyRansomware: false, isOfficialNlCsirt: false, nlPriority: 3, maxItems: 6 },

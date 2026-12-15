@@ -1263,7 +1263,7 @@ export default function App() {
                     <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
                       Synchroniseert automatisch{' '}
                       <span className="text-emerald-800 font-semibold">
-                        Security.NL · NCSC-NL Advisories &amp; GitHub · DIVD CSIRT · DTC · Z-CERT · CERT-WM · SURFcert · Politie.nl · AIVD · Tweakers · NOS Tech · @DarkWebInformer · The Register · Ransomware.live (NL) · CISA KEV
+                        Security.NL · Computable.nl · NCSC-NL Advisories &amp; GitHub · DIVD CSIRT · DTC · Z-CERT · CERT-WM · SURFcert · Politie.nl · AIVD · Tweakers · NOS Tech · Hudson Rock · @DarkWebInformer · The Register · Ransomware.live (NL) · CISA KEV
                       </span>
                     </p>
                   </div>
