@@ -374,10 +374,10 @@ export const SocialAndMediaShareModal: React.FC<SocialAndMediaShareModalProps> =
                   <div className="space-y-0.5 min-w-0">
                     <div className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1.5">
                       <FileDown className="w-4 h-4 text-rose-600 shrink-0" />
-                      <span>PDF-samenvatting voor LinkedIn &amp; X (Direct deelbaar)</span>
+                      <span>1-pagina Briefing PDF (Wat, Wanneer, Wie, Oplossing)</span>
                     </div>
                     <p className="text-xs text-slate-600 leading-relaxed">
-                      Genereer direct een A4-PDF met samenvatting, impactanalyse, bronlink en kant-en-klare LinkedIn &amp; X-teksten voor deze actuele dreiging.
+                      Genereer direct een visuele A4-briefing met helder verslag, concrete oplossing, klikbare bronlinks en samenvatting voor LinkedIn &amp; X.
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -391,7 +391,7 @@ export const SocialAndMediaShareModal: React.FC<SocialAndMediaShareModalProps> =
                       className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-all shadow-xs min-h-[38px] cursor-pointer"
                     >
                       <FileDown className="w-3.5 h-3.5" />
-                      <span>{copiedKey === 'pdf-both' ? 'PDF Gedownload!' : 'Download PDF (LinkedIn & X)'}</span>
+                      <span>{copiedKey === 'pdf-both' ? 'Briefing PDF Gedownload!' : 'Download Briefing PDF'}</span>
                     </button>
                   </div>
                 </div>

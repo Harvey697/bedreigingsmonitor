@@ -5,8 +5,9 @@ import { execSync } from 'child_process';
 import dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { GoogleGenAI, ThinkingLevel } from '@google/genai';
+import { GoogleGenAI } from '@google/genai';
 import nodemailer from 'nodemailer';
+import { buildCleanCtiAnalysis } from './src/utils/threatReportBuilder.ts';
 
 dotenv.config();
 
@@ -736,31 +737,26 @@ async function callGeminiSafely(
     systemInstruction: string;
     promptText: string;
     responseMimeType?: string;
-    temperature?: number;
   }
 ): Promise<{ text: string; modelUsed: string } | null> {
-  // Candidate models from gemini-api skill: put gemini-3.8-flash with ThinkingLevel.LOW first for fast, tailored responses
-  const candidateModels = ['gemini-3.8-flash', 'gemini-3.1-flash-lite', 'gemini-flash-latest'];
+  const candidateModels = ['gemini-4-hydrogen', 'gemini-3.5-flash-lite'];
 
   for (const model of candidateModels) {
     try {
-      const configObj: Record<string, any> = {
-        systemInstruction: options.systemInstruction,
-        responseMimeType: options.responseMimeType,
-        temperature: options.temperature ?? 0.45,
-      };
-      if (model === 'gemini-3.8-flash') {
-        configObj.thinkingConfig = { thinkingLevel: ThinkingLevel.LOW };
-      }
-
-      const response = await ai.models.generateContent({
+      const interaction = await ai.interactions.create({
         model,
-        contents: options.promptText,
-        config: configObj,
+        input: options.promptText,
+        system_instruction: options.systemInstruction,
+        generation_config: { thinking_level: 'low' },
+        ...(options.responseMimeType === 'application/json'
+          ? { response_format: { type: 'text', mime_type: 'application/json' } }
+          : {}),
+        store: false,
       });
 
-      if (response && response.text) {
-        return { text: response.text, modelUsed: model };
+      const text = interaction.output_text?.trim();
+      if (text) {
+        return { text, modelUsed: model };
       }
     } catch (err: any) {
       const errStr = String(err?.message || err || '');
@@ -770,7 +766,6 @@ async function callGeminiSafely(
       } else {
         console.warn(`[Gemini CTI] API melding bij ${model}: ${err?.message || 'onbekende status'}`);
       }
-      // Continue to next candidate model
     }
   }
 
@@ -785,6 +780,8 @@ app.post('/api/gemini/analyze-threat', async (req, res) => {
     origin,
     targetSector,
     targetVictim,
+    targetLocation,
+    timestamp,
     attackVector,
     mitreTechniques,
     iocs,
@@ -796,7 +793,7 @@ app.post('/api/gemini/analyze-threat', async (req, res) => {
   } = req.body;
 
   // Only use cache when there is NO custom user question so follow-up questions always get a fresh, specific answer
-  const cacheKey = `${threatName || ''}_${threatActor || ''}_${userPrompt || ''}`;
+  const cacheKey = `v2_${threatName || ''}_${threatActor || ''}`;
   if (!userPrompt) {
     const cached = threatAnalysisCache.get(cacheKey);
     if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
@@ -813,46 +810,51 @@ app.post('/api/gemini/analyze-threat', async (req, res) => {
 
     if (ai) {
       const systemPrompt = `Je bent de Hoofd Threat Intelligence Analist (NCSC-NL / MIVD-JSCU / CSIRT) van Bedreigingsmonitor.nl.
-KRITIEKE REGEL VOOR JE ANTWOORDEN:
-- Geef NOOIT een standaard of herhalend algemeen advies (zoals steeds hetzelfde rijtje "1. Netwerksegmentatie, 2. FIDO2 MFA, 3. 3-2-1-1 Back-ups").
-- Elk advies MOET 100% specifiek zijn toegesneden op de exacte vraag van de gebruiker, de genoemde CVE's, de specifieke aanvalsvector, het getroffen doelwit en de actuele dossiers op Bedreigingsmonitor.nl (zoals het MIVD/JSCU dossier rondom Jared Kushner & de GRU iPhone X hack, MIVD-directeur viceadmiraal Peter Reesink over Russische IP-camera AI-spionage langs Nederlandse militaire routes, Signal/WhatsApp Linked Devices kapingen, Noordzee-sabotage, Chinese COATHANGER FortiGate RAT & Salt Typhoon, het PHP2Shell lek CVE-2026-109618 & CVE-2026-109619 met verplichte herstart van PHP-FPM workers en RAM-credential scraping, Pepijn van der Stap / "Umbreon" & ShinyHunters, Koninklijke Philips 13,5 GB Cl0p Windchill CVE-2026-12569, Schiphol 78 eGates storing, Albert Heijn WMS, enz.).
-- Als de gebruiker een specifieke vraag stelt ("Aanvullende vraag van de operator"), begin dan DIRECT met een uitgebreid, inhoudelijk en op maat gemaakt antwoord op exact die vraag, zonder algemene standaardzinnen.`;
+STRIKTE REGELS VOOR HELDERHEID & GEEN HERHALING:
+- HERHAAL NOOIT dezelfde informatie, zinnen, getallen, actor-omschrijvingen of adviezen tussen twee kopjes. Elk kopje bevat UITSLUITEND nieuwe feiten.
+- Schrijf kort, zakelijk en direct begrijpelijk Nederlands (geen wollig taalgebruik of Engelse kopieerteksten).
+- Als er géén vervolgvraag van de gebruiker is, gebruik EXACT deze structuur:
+  ### [Korte duidelijke titel]
+  #### 1. Wat is er gebeurd?
+  [2 tot 3 heldere Nederlandse zinnen met de kern van het incident, zonder herhaling in verdere kopjes]
+  #### 2. Wanneer, Wie & Aanvalsvector
+  * **Gemeld / Tijdlijn:** [datum/status]
+  * **Slachtoffer & Sector:** [slachtoffer en sector]
+  * **Dreigingsactor:** [actor en herkomst]
+  * **Aanvalsvector:** \`[specifieke vector]\`
+  #### 3. Technische Indicatoren & Impact
+  [Alleen nieuwe CVE's, MITRE ID's, IP's of datavolume — sla over als niets specifieks bekend is]
+  #### 4. Concrete Oplossing & Directe Maatregelen
+  1. [Directe stap 1, toegespitst op dit incident]
+  2. [Directe stap 2]
+  3. [Directe stap 3]
+- Als de gebruiker wél een specifieke vraag stelt ("VRAAG VAN GEBRUIKER"), beantwoord dan UITSLUITEND die vraag helder en beknopt met 1–2 kopjes en herhaal het volledige basisdossier niet opnieuw onderaan.`;
 
       const promptText = userPrompt
-        ? `De gebruiker stelt de volgende specifieke vraag aan de Cyber Threat Intelligence Bot:
+        ? `Beantwoord uitsluitend deze specifieke vervolgvraag van de analist, zonder het volledige dossier te herhalen:
 VRAAG VAN GEBRUIKER: "${userPrompt}"
 
-Context van het geselecteerde dossier / dashboard:
-- Onderwerp / Dreiging: ${threatName || 'Algemeen Dreigingsbeeld Nederland'}
+Context:
+- Dossier: ${threatName || 'Algemeen Dreigingsbeeld Nederland'}
 - Actor / Groep: ${threatActor || 'Meerdere actoren'} (${origin || 'Internationaal'})
 - Doelwit / Sector: ${targetVictim || targetSector || 'Nederlandse infrastructuur'}
 - Aanvalsvector: ${attackVector || 'Zie beschrijving'}
-- MITRE ATT&CK / IoC's: ${Array.isArray(mitreTechniques) ? mitreTechniques.join(', ') : ''} ${iocs ? JSON.stringify(iocs) : ''}
-- Achtergrondinformatie: ${description || ''}
-${activeThreatsContext ? `\nOverige actuele top-dreigingen op het dashboard:\n${activeThreatsContext}` : ''}
-
-Geef een scherp, uniek en inhoudelijk Nederlands antwoord dat exact ingaat op "${userPrompt}", met concrete technische of strategische details die specifiek bij dit onderwerp horen (vermijd algemene standaardadviezen die niet direct met de vraag te maken hebben).`
-        : `Genereer een specifieke, diepgaande technische & strategische dreigingsanalyse voor dit exacte dossier:
+- MITRE / IoC's: ${Array.isArray(mitreTechniques) ? mitreTechniques.join(', ') : ''} ${iocs ? JSON.stringify(iocs) : ''}
+- Achtergrond: ${description || ''}
+${activeThreatsContext ? `\nOverige top-dreigingen:\n${activeThreatsContext}` : ''}`
+        : `Maak een heldere, beknopte dossieranalyse zonder enige herhaling tussen secties:
 - Dreigingsnaam: ${threatName || 'N/A'}
-- Dreigingsactor / Inlichtingendienst: ${threatActor || 'N/A'}
-- Herkomst: ${origin || 'N/A'}
-- Doelwit & Sector: ${targetVictim || 'N/A'} (${targetSector || 'N/A'})
-- Exacte Aanvalsvector: ${attackVector || 'N/A'}
-- Data / Impact / Eisen: ${dataVolume || 'N/A'} | ${ransomDemanded || 'N/A'}
-- MITRE ATT&CK & IoC's: ${Array.isArray(mitreTechniques) ? mitreTechniques.join(', ') : 'N/A'} | ${iocs ? JSON.stringify(iocs) : 'N/A'}
-- Volledige Dossierdetails: ${description || 'Geen aanvullende details'}
-
-Opbouw van je analyse (volledig toegespitst op exact dit incident, géén generieke tekst):
-1. Kernanalyse & Specifieke Impact van dit Dossier
-2. Exacte Technische Werkwijze, Exploitatieketen & TTP's
-3. Specifieke Gevolgen voor Nederland / Betrokken Organisaties
-4. Doelgerichte Maatregelen & Forensische Controles (100% specifiek voor deze vector/actor)
-5. Concrete Detectie-indicatoren (IoC's, logs & netwerksporen voor dit specifieke geval)`;
+- Dreigingsactor: ${threatActor || 'N/A'} (${origin || 'N/A'})
+- Doelwit & Sector: ${targetVictim || 'N/A'} (${targetLocation || 'Nederland'} · ${targetSector || 'N/A'})
+- Gemeld: ${timestamp || 'Recent'}
+- Aanvalsvector: ${attackVector || 'N/A'}
+- Data / Impact / Eisen: ${dataVolume || 'Onbekend'} | ${ransomDemanded || 'Geen claim'}
+- MITRE ATT&CK & IoC's: ${Array.isArray(mitreTechniques) ? mitreTechniques.join(', ') : 'Geen'} | ${iocs ? JSON.stringify(iocs) : 'Geen'}
+- Bronomschrijving: ${description || 'Geen aanvullende details'}`;
 
       const result = await callGeminiSafely(ai, {
         systemInstruction: systemPrompt,
         promptText,
-        temperature: 0.45,
       });
 
       if (result && result.text) {
@@ -867,15 +869,15 @@ Opbouw van je analyse (volledig toegespitst op exact dit incident, géén generi
       }
     }
 
-    // Dynamic, case-specific NCSC intelligence fallback
     const fallbackText = generateFallbackAnalysis(
       threatName || 'Dreiging',
       threatActor || 'APT',
-      origin || 'Rusland/China',
+      origin || 'Onbekend',
       targetSector || 'Vitale Sector',
       userPrompt,
       description,
-      attackVector
+      attackVector,
+      { targetVictim, targetLocation, timestamp, mitreTechniques, iocs, dataVolume, ransomDemanded }
     );
     return res.json({
       success: true,
@@ -887,11 +889,12 @@ Opbouw van je analyse (volledig toegespitst op exact dit incident, géén generi
     const fallbackText = generateFallbackAnalysis(
       threatName || 'Dreiging',
       threatActor || 'APT',
-      origin || 'Rusland/China',
+      origin || 'Onbekend',
       targetSector || 'Vitale Sector',
       userPrompt,
       description,
-      attackVector
+      attackVector,
+      { targetVictim, targetLocation, timestamp, mitreTechniques, iocs, dataVolume, ransomDemanded }
     );
     return res.json({
       success: true,
@@ -977,7 +980,6 @@ Houd rekening met de actuele context:
         systemInstruction: systemPrompt,
         promptText,
         responseMimeType: 'application/json',
-        temperature: 0.2,
       });
 
       if (result && result.text) {
@@ -2049,69 +2051,33 @@ function generateFallbackAnalysis(
   sector: string,
   userPrompt?: string,
   description?: string,
-  attackVector?: string
+  attackVector?: string,
+  extra?: {
+    targetVictim?: string;
+    targetLocation?: string;
+    timestamp?: string;
+    mitreTechniques?: string[];
+    iocs?: any;
+    dataVolume?: string;
+    ransomDemanded?: string;
+  }
 ) {
-  const combined = `${threat} ${actor} ${userPrompt || ''} ${description || ''} ${attackVector || ''}`.toLowerCase();
-
-  if (combined.includes('kushner') || combined.includes('princes and thieves') || combined.includes('matthew cole') || combined.includes('abu dhabi')) {
-    return `### MIVD & JSCU Counter-Intelligence Dossier: ${threat}
-
-#### 1. Analyse van de MIVD / GRU iPhone X Operatie
-* **Kern van de zaak:** Volgens de voorpublicatie in *Vanity Fair* (uit het boek *"Princes and Thieves"* van Matthew Cole) wist de Nederlandse **MIVD** (via de **Joint Sigint Cyber Unit — JSCU**) eind 2018 de iPhone X van Witte Huis-topadviseur **Jared Kushner** binnen te dringen.
-* **Counter-hack via de Russische GRU:** De GRU had Kushners telefoon al rond 2017 gehackt. Toen een betrokken GRU-hacker naar het Verenigd Koninkrijk reisde, werd hij door Nederlandse en Britse diensten klemgezet en omgedraaid tot informant. Op de Russische C2-server trof de MIVD screenshots van Kushners iPhone aan.
-* **Reverse-Engineering & Screen Mirroring:** MIVD/JSCU-specialisten wisten de gebruikte iOS zero-day te reverse-engineeren en keken via *live screen mirroring* mee hoe Kushner inlogde op een rekening bij de **First Abu Dhabi Bank** met circa **$750 miljoen** (onderdeel van ruim $2 miljard uit Saoedi-Arabië en de VAE, gerouteerd via Azerbeidzjan).
-* **Officiële Reactie Defensie:** *"Het Nederlandse kabinet doet in het openbaar geen uitspraken over het kennisniveau, de werkwijze of de bronnen van de MIVD."* Politieke verantwoording verloopt strikt geheim via de **Commissie-Stiekem (CIVD)** en toezichthouder **CTIVD**.
-
-#### 2. Specifiek Cybersecurity- & Inlichtingenadvies
-1. **Zero-Day Hergebruik ("2nd / 4th Party Collection"):** Dit dossier toont aan dat onderschepte statelijke exploits op C2-servers direct tegen het oorspronkelijke doelwit of de aanvaller zelf kunnen worden ingezet.
-2. **Kwetsbaarheid van Consumenten-Smartphones bij Topfunctionarissen:** Zelfs een reguliere iPhone met end-to-end versleutelde apps (zoals WhatsApp of Signal) is volledig gecompromitteerd zodra een zero-day op besturingssysteemniveau (*screen mirroring* / *frame-buffer capture*) actief is.
-3. **Maatregelen voor Diplomaten & Bestuurders:** Gebruik voor hoog-gerubriceerde communicatie uitsluitend door de AIVD/NBV goedgekeurde crypto-telefoons, schakel **iOS Lockdown Mode (Isolatiemodus)** in, en herstart mobiele apparaten dagelijks om niet-persistente in-memory implants te wissen.`;
-  }
-
-  if (combined.includes('mivd') || combined.includes('reesink') || combined.includes('jscu') || combined.includes('camera') || combined.includes('coathanger') || combined.includes('signal')) {
-    return `### MIVD & AIVD Dreigingsanalyse 2026 (Viceadmiraal Peter Reesink): ${threat}
-
-#### 1. Actuele MIVD Speerpunten & Waarschuwingen
-* **Russische Spionage via Nederlandse IP-Camera's (Juli 2026):** De MIVD en AIVD waarschuwen dat Russische staatshackers in Nederland honderden internet-gekoppelde beveiligings- en verkeerscamera's (langs havens, spoorlijnen, kazernes en snelwegen) binnendringen en met **geautomatiseerde AI-beeldherkenning** militaire transporten voor Oekraïne volgen.
-* **Russische Overnames van Signal & WhatsApp:** Via nep-*"Signal Support"* accounts en het misbruiken van de **"Gekoppelde Apparaten" (Linked Devices QR-code)** functie lezen Russische inlichtingendiensten mee met Nederlandse militairen, diplomaten en rijksambtenaren.
-* **Chinese COATHANGER & Salt Typhoon Spionage:** De MIVD ontdekte bij Defensie de Chinese FortiGate-malware **COATHANGER** (\`CVE-2022-42475\`, die reboots en firmware-updates overleeft) en waarschuwt voor **Salt Typhoon** telecom-infiltraties en spionage op ASML/NXP.
-* **Hybride Sabotage op de Noordzee:** Permanente Russische voorbereidingen in de "grijze zone" onder de NAVO Artikel 5-drempel gericht op onderzeese internetkabels, gaspijpleidingen en windparken.
-
-#### 2. Concrete MIVD / JSCU Maatregelen (Specifiek voor dit Dossier)
-1. **IP-Camera's langs Logistieke Routes:** Haal beveiligings- en overzichtscamera's direct van het publieke internet (plaats achter VPN/afgeschermd VLAN), vervang standaardwachtwoorden en schakel UPnP en open RTSP/ONVIF-streams uit.
-2. **Signal & WhatsApp Controle:** Controleer direct in Signal en WhatsApp onder *Instellingen -> Gekoppelde Apparaten* op onbekende sessies, stel een registratie-PIN in en deel nooit gerubriceerde informatie via consumenten-chatapps.
-3. **FortiGate Forensische Check:** Controleer Fortinet-firewalls op sporen van de Chinese \`COATHANGER\` rootkit (een reguliere update verwijdert deze implant niet; volledige herinstallatie/vervanging volgens MIVD-protocol is vereist).`;
-  }
-
-  if (combined.includes('php') || combined.includes('php2shell') || combined.includes('109618') || combined.includes('109619') || combined.includes('worker')) {
-    return `### NCSC-NL Technische Analyse — Kritiek PHP-Lek "PHP2Shell" (CVE-2026-109618 & CVE-2026-109619)
-
-#### 1. Bevestigd Misbruik & Technische Oorzaak (Update 23 okt 2026)
-* **Eerste Succesvolle Aanvallen Bevestigd:** Het NCSC heeft vanuit eigen netwerken en internationale inlichtingendiensten de eerste signalen van daadwerkelijk succesvol misbruik van PHP2Shell ontvangen.
-* **Twee Gecombineerde Kwetsbaarheden (CVSS 9.2):**
-  1. **CVE-2026-109618 (Out-of-Memory Corruptie):** Geheugencorruptie wanneer PHP tijdens het verwerken van o.a. grote \`multipart/form-data\` uploads tegen de geheugenlimiet aanloopt.
-  2. **CVE-2026-109619 (Stale Global State op PHP-workers):** Achtergebleven geheugenstatus in een PHP-worker waardoor een volgend webverzoek zonder inlog **wachtwoorden, sessietokens en API-sleutels rechtstreeks uit het server-RAM kan lezen** én Remote Code Execution (RCE) kan uitvoeren.
-
-#### 2. Verplichte Actiepunten voor Serverbeheerders & Webhosters
-1. **Update naar Gepatchte PHP-Versies:** Installeer onmiddellijk **PHP 8.5.12**, **PHP 8.4.27**, **PHP 8.3.36** of **PHP 8.2.35**.
-2. **VERPLICHT: Herstart alle PHP-FPM / PHP-Workers:** Zonder herstart van de PHP-worker processen (\`systemctl restart php-fpm\` / \`apache2\`) blijft de kwetsbare code én de vervuilde *stale state* in het RAM-geheugen actief!
-3. **End-of-Life PHP 5.4 t/m 8.1:** Voor PHP 8.1 en ouder verschijnen géén gratis officiële updates meer. Upgrade direct naar PHP 8.2+ of haal kwetsbare PHP-domeinen offline (een statische HTML-site zoals de 1-bestand \`index.html\` van Bedreigingsmonitor.nl gebruikt géén PHP en is 100% immuun).
-4. **Roteer Geheime Sleutels:** Heeft uw PHP-server ongepatcht aan het internet gehangen? Roteer dan direct databasewachtwoorden, \`APP_KEY\`/\`JWT_SECRET\` en API-sleutels wegens mogelijke RAM-scraping.`;
-  }
-
-  return `### Specifieke CTI Dreigingsanalyse: ${threat} (${actor})
-
-#### 1. Dossieroverzicht & Specifieke Context
-* **Onderzocht Incident:** ${threat}
-* **Verantwoordelijke Actor:** **${actor}** (${origin})
-* **Getroffen Doelwit / Sector:** ${sector}
-* **Specifieke Aanvalsvector:** ${attackVector || 'Gerichte exploitatie & netwerkinfiltratie'}
-* **Inhoudelijke Analyse:** ${description || 'Actieve dreiging gedetecteerd door NCSC-NL en CSIRT-sensoren.'}
-${userPrompt ? `\n#### 2. Direct Antwoord op uw Vraag ("${userPrompt}")\nVoor deze specifieke vraag rondom **${threat}** geldt dat de aanval draait om **${attackVector || 'bovengenoemde vector'}**. Focus uw directe maatregelen op het blokkeren en auditen van exact dit aanvalspad bij **${sector}**.\n` : ''}
-#### 3. Gerichte Maatregelen voor dit Specifieke Incident
-1. **Sluit de Exacte Aanvalsvector (${attackVector || 'Perimeter & Toegang'}):** Controleer alle systemen die gebruikmaken van de in dit dossier genoemde software of koppelvlakken en trek gecompromitteerde sessies of tokens direct in.
-2. **Forensische Log-Controle op ${actor}:** Doorzoek SIEM-, firewall- en toegangslogs specifiek op de werkwijze van **${actor}** en gerelateerde C2-verbindingen uit **${origin}**.
-3. **Keten- & Sectorcoördinatie (${sector}):** Deel waargenomen indicatoren voor dit specifieke incident met uw sectorale CSIRT / ISAC en het NCSC-NL.`;
+  return buildCleanCtiAnalysis({
+    threatName: threat,
+    threatActor: actor,
+    origin,
+    targetSector: sector,
+    targetVictim: extra?.targetVictim || sector,
+    targetLocation: extra?.targetLocation || 'Nederland',
+    timestamp: extra?.timestamp,
+    attackVector,
+    mitreTechniques: extra?.mitreTechniques,
+    iocs: extra?.iocs,
+    dataVolume: extra?.dataVolume,
+    ransomDemanded: extra?.ransomDemanded,
+    description,
+    userPrompt,
+  });
 }
 
 // Helper to ensure clean, tested distribution packages (.zip, .tar.gz, index.html, redirect.html)
@@ -2272,8 +2238,14 @@ with tarfile.open(targz_out, 'w:gz') as tf:
   }
 }
 
-// Ensure packages are ready on startup
-ensureHostingPackages();
+// Prepare hosting archives asynchronously after server listens so Cloud Run healthchecks never block
+setTimeout(() => {
+  try {
+    ensureHostingPackages();
+  } catch (err) {
+    console.warn('Hosting-pakket voorbereiding overgeslagen:', err);
+  }
+}, 1500);
 
 // 1. Download TAR.GZ archive (Aanbevolen voor Linux / Mijn Domein hosting)
 app.get('/api/download/hosting-tar', (_req, res) => {
@@ -2588,7 +2560,6 @@ Stel nu het complete, professionele antwoord op in het Nederlands.`;
       const result = await callGeminiSafely(ai, {
         systemInstruction,
         promptText,
-        temperature: 0.3,
       });
 
       if (result && result.text && result.text.length > 50) {

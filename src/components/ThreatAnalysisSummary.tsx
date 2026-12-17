@@ -23,6 +23,8 @@ import {
 import { ThreatItem, VitalSectorNL } from '../types/threat';
 import { ThreatReportPdfModal } from './ThreatReportPdfModal';
 import { downloadThreatAnalysisPdf } from '../utils/pdfExport';
+import { buildCleanCtiAnalysis } from '../utils/threatReportBuilder';
+import { StructuredMarkdownView } from './StructuredMarkdownView';
 
 export interface ThreatAnalysisSummaryProps {
   threats: ThreatItem[];
@@ -267,72 +269,37 @@ Bron: Bedreigingsmonitor.nl - Realtime NCSC & Gemini Intelligence Briefing`;
     const buildContextualDirectAnswer = (question: string) => {
       const q = question.toLowerCase();
 
-      if (
-        q.includes('aivd') ||
-        q.includes('laundry bear') ||
-        q.includes('void blizzard') ||
-        q.includes('simone smit') ||
-        q.includes('akerboom') ||
-        q.includes('quantum') ||
-        q.includes('kwantum') ||
-        q.includes('harvest now') ||
-        q.includes('edge device') ||
-        q.includes('kroonjuwel')
-      ) {
-        return `🤖 **AIVD & NBV Inlichtingendossier 2026 ("${question}"):**\n` +
-          `• **1. Russische Staatsgroep "Laundry Bear" (Void Blizzard) & Politie-Hack:** De AIVD (onder leiding van directeur-generaal **Simone Smit**, opvolger van **Erik Akerboom**) en MIVD onthulden dat de Russische staatsgroep **Laundry Bear** achter de hack op de **Nederlandse Nationale Politie** (~65.000 medewerkers) zat via **Pass-the-Cookie** (gestolen sessiecookies uit infostealers die MFA omzeilen), password spraying en misbruik van Microsoft Exchange en Zimbra.\n` +
-          `• **2. Explosieve Stijging Chinese AI-Aanvallen op "Edge Devices" & Kroonjuwelen (Oktober 2026):** AIVD en MIVD waarschuwen dat Chinese staatshackers op grote schaal **edge devices** (firewalls, VPN-gateways en routers) aanvallen en **AI + broncode-analyse** inzetten om bliksemsnel zero-days uit te buiten. Daarnaast bestempelt de AIVD China als de grootste bedreiging voor de Nederlandse economische kroonjuwelen (ASML/NXP chipindustrie, kwantum, AI en universiteiten).\n` +
-          `• **3. Kwantumdreiging ("Harvest Now, Decrypt Later" — AIVD NBV 2026):** Het Nationaal Bureau voor Verbindingsbeveiliging (NBV) van de AIVD waarschuwt dat statelijke actoren nu al versleuteld Nederlands dataverkeer opslaan om dit later met een kwantumcomputer te kraken. Advies: migreer direct naar **Post-Quantum Cryptografie (PQC, ML-KEM / ML-DSA)** en dwing apparaatgebonden FIDO2/Conditional Access af.`;
-      }
 
-      if (q.includes('kushner') || q.includes('iphone') || q.includes('abu dhabi') || q.includes('princes and thieves')) {
-        return `🤖 **MIVD & JSCU Dossier Analyse ("${question}"):**\n` +
-          `• **MIVD Counter-Hack via Russische GRU:** Uit voorpublicaties in *Vanity Fair* (*"Princes and Thieves"* van Matthew Cole) blijkt dat de Nederlandse **MIVD** (via de **Joint Sigint Cyber Unit — JSCU**) eind 2018 de iPhone X van Witte Huis-adviseur **Jared Kushner** binnendrong nadat een Russische GRU-hacker in het VK werd klemgezet en omgedraaid tot informant.\n` +
-          `• **Reverse-Engineering & $750M Rekening:** Op de Russische C2-server trof de MIVD screenshots van Kushners iPhone aan, reverse-engineerde de gebruikte zero-day en keek via *live screen mirroring* mee hoe Kushner inlogde op een rekening bij de **First Abu Dhabi Bank** met circa **$750 miljoen** (via Azerbeidzjan).\n` +
-          `• **Reactie Defensie & Toezicht:** Defensie verklaart: *"Het Nederlandse kabinet doet in het openbaar geen uitspraken over het kennisniveau, de werkwijze of de bronnen van de MIVD."* Verantwoording vindt geheim plaats in de **Commissie-Stiekem (CIVD)** en bij de **CTIVD**.`;
-      }
 
-      if (q.includes('mivd') || q.includes('reesink') || q.includes('jscu') || q.includes('camera') || q.includes('signal') || q.includes('whatsapp') || q.includes('coathanger') || q.includes('noordzee')) {
-        return `🤖 **MIVD & AIVD Inlichtingenadvies 2026 ("${question}"):**\n` +
-          `• **Russische IP-Camera Spionage op NL Militaire Routes:** MIVD-directeur viceadmiraal **Peter Reesink** en de AIVD waarschuwen dat Russische staatshackers in Nederland honderden internet-gekoppelde IP-beveiligingscamera's (bij havens, spoorlijnen en wegen) kraken en met **AI-beeldherkenning** militaire transporten voor Oekraïne volgen. *Advies: Haal IP-camera's direct achter een VPN/VLAN, schakel UPnP/RTSP uit en wijzig standaardwachtwoorden.*\n` +
-          `• **Signal & WhatsApp Overnames:** Russische hackers misbruiken nep-*"Signal Support"* bots en de functie **"Gekoppelde Apparaten" (QR-code)** om mee te lezen met militairen, diplomaten en ambtenaren. *Advies: Controleer direct Gekoppelde Apparaten in Signal/WhatsApp en deel nooit staatsgeheimen via consumenten-apps.*\n` +
-          `• **Chinese COATHANGER & Noordzee-Sabotage:** Controleer Fortinet FortiGate-firewalls forensisch op de Chinese **COATHANGER** rootkit (\`CVE-2022-42475\`, overleeft reboots/updates) en verhoog fysieke en digitale bewaking op Noordzee- en energie-infrastructuur.`;
-      }
-
-      if (q.includes('php') || q.includes('php2shell') || q.includes('109618') || q.includes('109619') || q.includes('worker') || q.includes('mijndomein') || q.includes('tweede kamer')) {
-        return `🤖 **NCSC-NL Update PHP-Aanvallen "PHP2Shell" ("${question}"):**\n` +
-          `• **Eerste Succesvolle Misbruik Bevestigd (23 okt):** Het NCSC heeft de eerste signalen van succesvolle inbraken via **PHP2Shell** (\`CVE-2026-109618\` Out-of-Memory corruptie & \`CVE-2026-109619\` Stale Global State, CVSS 9.2) ontvangen.\n` +
-          `• **RAM-Diefstal van Wachtwoorden & API-Sleutels:** Via *stale global state* lezen aanvallers zonder inlog wachtwoorden, sessietokens en API-keys rechtstreeks uit het geheugen van PHP-workers en voeren zij RCE uit.\n` +
-          `• **Verplichte Actie:** Update direct naar **PHP 8.5.12, 8.4.27, 8.3.36 of 8.2.35** én **herstart verplicht alle PHP-FPM / PHP-workers** (zonder herstart blijft de kwetsbare code in het RAM actief!). Draait u nog op End-of-Life **PHP 5.4 t/m 8.1**? Die versies krijgen geen gratis patch meer: upgrade naar PHP 8.2+ of gebruik een statische HTML-bundel (zoals de 1-bestand \`index.html\` van deze site, die géén PHP gebruikt).`;
-      }
-
-      if (q.includes('pepijn') || q.includes('shinyhunters') || q.includes('umbreon') || q.includes('shinywire') || q.includes('krebs')) {
-        return `🤖 **KrebsOnSecurity Dossier — Pepijn van der Stap ("Umbreon") & ShinyHunters ("${question}"):**\n` +
-          `• De 24-jarige Nederlander **Pepijn van der Stap ("Umbreon")** is op 15 september 2026 door de Nederlandse politie (THTC) en de **FBI** gearresteerd als vermeend kopstuk achter **ShinyHunters** (>140 gehackte organisaties, $70M+ schade).\n` +
-          `• Bij zijn arrestatie stond zijn **Signal-app open**, wat samenspanning blootlegde tussen ShinyHunters en Noord-Amerikaanse ransomware-onderhandelaars rond de afpersingssite **Shinywire**.\n` +
-          `• **Advies:** Beveilig cloud-databases (Snowflake, Salesforce, BigQuery) met verplichte FIDO2 passkeys, IP-allowlisting en strikte OAuth-app restricties tegen vishing.`;
-      }
-
-      if (q.includes('philips') || q.includes('cl0p') || q.includes('clop') || q.includes('windchill') || q.includes('mri')) {
-        return `🤖 **Dark Web Dossier Koninklijke Philips & Cl0p ("${question}"):**\n` +
-          `• De Russische groep **Cl0p** publiceerde **13,5 GB** aan data van één geïsoleerde enterprise PLM-server van **Philips** (o.a. MRI-bouwtekeningen en IT-schema's) via **CVE-2026-12569** in **PTC Windchill / FlexPLM**.\n` +
-          `• Ziekenhuisnetwerken en actieve medische apparatuur zijn **niet** geraakt. Patch PTC Windchill/FlexPLM direct tegen \`CVE-2026-12569\` en waarschuw IT-teams voor gerichte spear-phishing met gelekte Philips IT-documentatie.`;
-      }
-
-      if (q.includes('nis2') || q.includes('meldplicht') || q.includes('24') || q.includes('cyberbeveiligingswet')) {
-        return `🤖 **NIS2 & Cyberbeveiligingswet Advies ("${question}"):**\n` +
-          `• **24-uurs Vroege Waarschuwing (Early Warning):** Meld elk significant incident (of vastgestelde laterale beweging door een aanvaller) binnen **24 uur** bij het NCSC-NL of uw sectorale CSIRT (zoals Z-CERT voor zorg of IBD voor gemeenten).\n` +
-          `• **72-uurs Incidentrapportage:** Lever binnen **72 uur** een inhoudelijke analyse met initiële oorzaak, ernst en IoC's aan, gevolgd door een eindrapportage binnen 1 maand.`;
+      if (q.includes('nis2') || q.includes('meldplicht') || q.includes('cyberbeveiligingswet')) {
+        return [
+          `### NIS2 & Cyberbeveiligingswet Advies ("${question}")`,
+          '',
+          '#### 1. Wettelijke Meldtermijnen',
+          '* **24-uurs Vroege Waarschuwing:** Meld elk significant incident binnen **24 uur** bij het NCSC-NL of uw sectorale CSIRT (zoals Z-CERT voor zorg of IBD voor gemeenten).',
+          '* **72-uurs Incidentrapportage:** Lever binnen **72 uur** de initiële oorzaak, ernst en IoC’s aan, gevolgd door een eindrapportage binnen 1 maand.',
+        ].join('\n');
       }
 
       if (q.includes('modbus') || q.includes('scada') || q.includes('energie') || q.includes('tennet') || q.includes('water') || q.includes('ot')) {
-        return `🤖 **OT / ICS & SCADA Beveiligingsadvies ("${question}"):**\n` +
-          `• Blokkeer per direct alle directe inkomende verbindingen op **TCP/502 (Modbus)**, **TCP/102 (S7comm)** en **IEC 60870-5-104 (TCP/2404)** vanaf het internet. Plaats PLC's en RTU's uitsluitend achter een DMZ met eenrichtings-datadiodes en dwing protocol-whitelisting af.`;
+        return [
+          `### OT / ICS & SCADA Beveiligingsadvies ("${question}")`,
+          '',
+          '#### Directe OT-Maatregelen',
+          '1. Blokkeer per direct inkomende internetverbindingen op `TCP/502` (Modbus), `TCP/102` (S7comm) en `TCP/2404` (IEC 60870-5-104).',
+          '2. Plaats PLC’s en RTU’s achter een DMZ met eenrichtings-datadiodes en dwing protocol-whitelisting af.',
+        ].join('\n');
       }
 
       if (q.includes('ransomware') || q.includes('lockbit') || q.includes('akira') || q.includes('backup') || q.includes('albert heijn') || q.includes('wms')) {
-        return `🤖 **Ransomware & Ketenbeveiliging Advies ("${question}"):**\n` +
-          `• Isoleer getroffen segmenten direct op VLAN-niveau (schakel systemen niet direct uit om forensisch RAM-geheugen te behouden), reset alle actieve sessietokens en \`krbtgt\` Kerberos-tickets, blokkeer exfiltratietools zoals \`rclone\`, en herstel uitsluitend vanuit gecontroleerde, onveranderlijke (**immutable 3-2-1-1**) back-ups.`;
+        return [
+          `### Ransomware & Ketenbeveiliging Advies ("${question}")`,
+          '',
+          '#### Directe Containment-Stappen',
+          '1. Isoleer getroffen segmenten direct op VLAN-niveau (behoud forensisch geheugen door systemen niet direct geforceerd uit te schakelen).',
+          '2. Reset actieve sessietokens en `krbtgt` Kerberos-tickets en blokkeer exfiltratietools zoals `rclone`.',
+          '3. Herstel uitsluitend vanuit gecontroleerde, onveranderlijke (`immutable 3-2-1-1`) offline back-ups.',
+        ].join('\n');
       }
 
       // Match against any active threat in the live feed
@@ -343,17 +310,19 @@ Bron: Bedreigingsmonitor.nl - Realtime NCSC & Gemini Intelligence Briefing`;
       });
 
       if (matchedThreat) {
-        return `🤖 **Specifiek Dossier Advies voor "${question}":**\n` +
-          `• **Gekoppeld Dossier:** *${matchedThreat.title}*\n` +
-          `• **Actor & Doelwit:** **${matchedThreat.threatActor}** (${matchedThreat.originCountry}) → **${matchedThreat.targetVictim}**\n` +
-          `• **Specifieke Vector:** \`${matchedThreat.attackVector}\`\n` +
-          `• **Analyse & Handelingsperspectief:** ${matchedThreat.description}`;
+        return buildCleanCtiAnalysis({
+          threat: matchedThreat,
+          userPrompt: question,
+        });
       }
 
-      const topThree = threats.slice(0, 3).map((t) => `• **${t.title.slice(0, 85)}...** (*Vector: ${t.attackVector}*)`).join('\n');
-      return `🤖 **Antwoord op maat voor "${question}" (Actueel Dreigingsbeeld):**\n` +
-        `Op dit moment worden de volgende top-dreigingen actief gemonitord voor uw vraag:\n${topThree}\n\n` +
-        `💡 *Tip: Noem in uw vraag een specifiek onderwerp (bijv. "MIVD Kushner", "IP-camera's", "PHP2Shell workers", "Signal", "Philips Cl0p", "ShinyHunters" of een specifieke CVE/sector) voor de exacte technische analyse van dat dossier.*`;
+      return buildCleanCtiAnalysis({
+        threatName: summaryData?.summaryTitle || 'Actueel Dreigingsbeeld Nederland',
+        threatActor: summaryData?.activeActors?.map((a) => a.name).slice(0, 3).join(', ') || 'Gemonitorde Actoren',
+        targetSector: selectedSector !== 'ALL' ? selectedSector : 'Nederlandse Vitale Infrastructuur',
+        description: summaryData?.executiveBriefing || '',
+        userPrompt: question,
+      });
     };
 
     const isLocalOrRunApp =
@@ -828,9 +797,7 @@ Bron: Bedreigingsmonitor.nl - Realtime NCSC & Gemini Intelligence Briefing`;
                     Sluiten
                   </button>
                 </div>
-                <div className="text-sm text-slate-700 leading-relaxed whitespace-pre-line font-sans">
-                  {aiAnswer}
-                </div>
+                <StructuredMarkdownView content={aiAnswer} />
               </div>
             )}
           </div>

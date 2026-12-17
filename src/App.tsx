@@ -81,6 +81,7 @@ import { NcscCwnMeasuresPortal } from './components/NcscCwnMeasuresPortal';
 import { GitHubPushModal } from './components/GitHubPushModal';
 import { SocialAndMediaShareModal } from './components/SocialAndMediaShareModal';
 import { getDefaultExecutiveSummary, downloadSocialSummaryPdf } from './utils/pdfExport';
+import { buildStructuredThreatBrief } from './utils/threatReportBuilder';
 
 type ActiveViewTab =
   | 'HOME_OVERZICHT'
@@ -1139,7 +1140,7 @@ export default function App() {
                             </div>
 
                             <p className="text-sm text-slate-700 mt-3 line-clamp-3 leading-relaxed">
-                              {threat.description}
+                              {buildStructuredThreatBrief(threat).wat}
                             </p>
 
                             <div className="mt-3 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs sm:text-sm text-emerald-950 leading-relaxed">
@@ -1168,10 +1169,10 @@ export default function App() {
                                   downloadSocialSummaryPdf(threat);
                                 }}
                                 className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[36px] px-3 py-2 sm:py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-900 font-bold transition-colors cursor-pointer"
-                                title="Download PDF-samenvatting voor LinkedIn en X"
+                                title="Download visuele 1-pagina Briefing PDF (Wat, Wanneer, Wie, Oplossing + klikbare bronlinks)"
                               >
                                 <FileDown className="w-3.5 h-3.5 text-indigo-700" />
-                                <span>PDF LinkedIn &amp; X</span>
+                                <span>Briefing PDF</span>
                               </button>
                             </div>
 
@@ -1391,7 +1392,7 @@ export default function App() {
                               {liveItem.title.replace(/^\[LIVE[^\]]*\]\s*/i, '')}
                             </h4>
                             <p className="text-xs sm:text-sm text-slate-600 mt-1.5 line-clamp-3 leading-relaxed">
-                              {liveItem.description}
+                              {buildStructuredThreatBrief(liveItem).wat}
                             </p>
                           </div>
 
