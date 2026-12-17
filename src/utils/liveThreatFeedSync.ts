@@ -1,7 +1,7 @@
 import { ThreatItem, VitalSectorNL, ThreatSeverity, ThreatOrigin } from '../types/threat';
 
-const LIVE_OSINT_STORAGE_KEY = 'bedreigingsmonitor_live_osint_threats_v33';
-const LIVE_OSINT_META_KEY = 'bedreigingsmonitor_live_osint_meta_v33';
+const LIVE_OSINT_STORAGE_KEY = 'bedreigingsmonitor_live_osint_threats_v34';
+const LIVE_OSINT_META_KEY = 'bedreigingsmonitor_live_osint_meta_v34';
 
 export interface LiveSyncStatus {
   lastSyncedAt: string;
@@ -127,10 +127,10 @@ export const CONNECTED_THREAT_SOURCES: ConnectedThreatSource[] = [
     name: 'Ransomware.live (NL/Benelux Filter)',
     category: 'DARKWEB_INTEL',
     countryFlag: '🕵️‍♂️',
-    feedUrl: 'https://ransomware.live/rss.xml',
-    websiteUrl: 'https://www.ransomware.live',
-    description: 'NL-gefilterde monitor van ransomware-groepen gericht op Nederland (landcode NL, .nl-domeinen en Nederlandse ondernemingen/ketenpartners; max. 5 meldingen).',
-    syncMethod: 'NL-Gefilterde RSS & Leak Scraper',
+    feedUrl: 'https://www.ransomware.live/country/NL',
+    websiteUrl: 'https://www.ransomware.live/country/NL',
+    description: 'NL-gefilterde monitor van ransomware- en data-extortieclaims gericht op Nederland (ransomware.live/country/NL + RSS-feed, o.a. Tempest, Booba Project, Incransom & N0n).',
+    syncMethod: 'Live NL Country Monitor (country/NL) & RSS',
     status: 'ACTIEF',
   },
   {
@@ -594,6 +594,15 @@ export function getThreatTopicFingerprint(t: {
   }
   if (combined.includes('akira') && (combined.includes('politie') || combined.includes('m00nservice'))) {
     return 'topic-politie-akira-m00nservice-2026';
+  }
+  if (combined.includes('freelance.nl')) {
+    return 'topic-tempest-freelance-nl-2026';
+  }
+  if (combined.includes('cyntexa')) {
+    return 'topic-tempest-cyntexa-nl-2026';
+  }
+  if (combined.includes('goeree-overflakkee') || combined.includes('rgo regionale')) {
+    return 'topic-booba-rgo-nl-2026';
   }
 
   return (t.title || t.id || '')
@@ -1153,7 +1162,7 @@ export function isGenuineCyberThreat(titleRaw: string, descRaw: string): boolean
   if (isNoiseEditorial) return false;
 
   return (
-    /\b(hack|gehackt|hacken|hackers|hacked|cyberaanval|cyberattack|cyberincident|ransomware|gijzelsoftware|datalek|data breach|data leak|breach|ddos|malware|botnet|infostealers?|nemesiis|hudson rock|compromised hosts?|stolen credentials|credential logs?|trojan|backdoor|achterdeur|webshell|spyware|wiper|rootkit|keylogger|phishingcampagne|supplychain|supply-chain|zero-day|0-day|cve-20\d{2}-\d+|ncsc-20\d{2}-\d+|rce|remote code execution|privilege escalation|authenticatie-bypass|auth bypass|sql injection|critical flaw|maximum-severity|cobalt strike|criminal activity|cybercriminaliteit)\b/.test(lower) ||
+    /\b(hack|gehackt|hacken|hackers|hacked|cyberaanval|cyberattack|cyberincident|ransomware|gijzelsoftware|datalek|data breach|data leak|data extortion|extortion|stolen data|breach|ddos|malware|botnet|infostealers?|nemesiis|hudson rock|compromised hosts?|stolen credentials|credential logs?|trojan|backdoor|achterdeur|webshell|spyware|wiper|rootkit|keylogger|phishingcampagne|supplychain|supply-chain|zero-day|0-day|cve-20\d{2}-\d+|ncsc-20\d{2}-\d+|rce|remote code execution|privilege escalation|authenticatie-bypass|auth bypass|sql injection|critical flaw|maximum-severity|cobalt strike|criminal activity|cybercriminaliteit)\b/.test(lower) ||
     (/\b(kwetsbaarheid|kwetsbaarheden|beveiligingslek|lek in|flaw)\b/.test(lower) &&
       /\b(patch|patches|gepatcht|verholpen|misbruik|misbruikt|gehackt|aanval|noodupdate|noodpatch|kritiek|ernstig|cisco|microsoft|exchange|ivanti|fortinet|fortra|citrix|vmware|linux|windows|apple|chrome|safari|firefox|nvidia|teamviewer|veeam|zimbra|jetbrains|apache|php|openssl|vpn|firewall|router|server|driver|cloud)\b/.test(lower)) ||
     (/\b(botnet|servers?|darknet|darkweb|marktplaats|phishing)\b/.test(lower) &&
@@ -2640,7 +2649,7 @@ export function getCachedLiveThreats(): {
     const rawCachedList: ThreatItem[] = Array.isArray(parsed) && parsed.length > 0 ? parsed : defaultDarkwebItems;
     const cachedList = rawCachedList.filter(
       (t) =>
-        !t.id.startsWith('live-osint-rss-') && !t.id.startsWith('live-osint-srv-')
+        t.id.startsWith('live-osint-srv-rwnl-') || (!t.id.startsWith('live-osint-rss-') && !t.id.startsWith('live-osint-srv-'))
           ? true
           : isGenuineCyberThreat(t.title.replace(/^\[LIVE\]\s*/i, ''), t.description || '')
     );
@@ -2703,7 +2712,9 @@ export async function syncLiveThreatFeeds(): Promise<{
             const baseTs = Date.now();
             data.liveThreats.forEach((item: ThreatItem, i: number) => {
               const cleanTitle = (item.title || '').replace(/^\[LIVE\]\s*/i, '');
-              const isLiveRssOrSrv = item.id?.startsWith('live-osint-rss-') || item.id?.startsWith('live-osint-srv-');
+              const isLiveRssOrSrv =
+                (item.id?.startsWith('live-osint-rss-') || item.id?.startsWith('live-osint-srv-')) &&
+                !item.id?.startsWith('live-osint-srv-rwnl-');
               if (isLiveRssOrSrv && !isGenuineCyberThreat(cleanTitle, item.description || '')) {
                 return;
               }
