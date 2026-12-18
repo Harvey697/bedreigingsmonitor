@@ -20,6 +20,8 @@ import {
   NCSC_NL_GITHUB_REPOS,
   NcscGithubRepoItem,
   fetchLiveNcscGithubRepos,
+  NctvDtnStatusSummary,
+  DEFAULT_NCTV_DTN_STATUS,
 } from '../utils/liveThreatFeedSync';
 
 export interface NcscAdvisoryItem {
@@ -35,9 +37,11 @@ export interface NcscAdvisoryItem {
   publishedAt: string;
   summary: string;
   mitigationSteps: string[];
+  officialUrl?: string;
+  documentUrl?: string;
 }
 
-const NCSC_ADVISORIES: NcscAdvisoryItem[] = [
+const STATIC_NCSC_ADVISORIES: NcscAdvisoryItem[] = [
   {
     id: 'ncsc-2026-tls-richtlijn-nov2026',
     advisoryCode: 'NCSC-TLS-2026 (27 NOV)',
@@ -175,14 +179,42 @@ const NCSC_ADVISORIES: NcscAdvisoryItem[] = [
 
 interface NcscStatusBoardProps {
   onOpenCwnPortal?: () => void;
+  dtnStatus?: NctvDtnStatusSummary;
 }
 
-export const NcscStatusBoard: React.FC<NcscStatusBoardProps> = ({ onOpenCwnPortal }) => {
-  const [selectedAdvisoryId, setSelectedAdvisoryId] = useState<string>(NCSC_ADVISORIES[0].id);
+export const NcscStatusBoard: React.FC<NcscStatusBoardProps> = ({
+  onOpenCwnPortal,
+  dtnStatus = DEFAULT_NCTV_DTN_STATUS,
+}) => {
+  const advisories = useMemo<NcscAdvisoryItem[]>(() => {
+    const dtnAdvisory: NcscAdvisoryItem = {
+      id: 'nctv-dtn-december-2026',
+      advisoryCode: `NCTV-DTN (${dtnStatus.publishedDate.toUpperCase()})`,
+      title: `Dreigingsbeeld Terrorisme Nederland (Niveau ${dtnStatus.level}/${dtnStatus.maxLevel} ${dtnStatus.levelLabel}): ${dtnStatus.subtitle} — ${dtnStatus.headline}`,
+      chanceLevel: 'HOOG',
+      damageLevel: 'HOOG',
+      gaugeScore: Math.round((dtnStatus.level / dtnStatus.maxLevel) * 100),
+      statusLabel: `NIVEAU ${dtnStatus.level} VAN ${dtnStatus.maxLevel} (${dtnStatus.levelLabel.toUpperCase()}) · ${dtnStatus.publishedTime}`,
+      targetSectors: 'Nationale Veiligheid, Publieke Ruimte, Jongeren (Online Radicalisering) & Maatschappelijke Doelwitten',
+      cveRef: 'Jihadisme (~500) · Online Ronseling · Terrorism as a Service (TaaS) · de Com',
+      publishedAt: `${dtnStatus.publishedDate}, ${dtnStatus.publishedTime} (NCTV / Min. van JenV)`,
+      summary: `${dtnStatus.subtitle}. ${dtnStatus.summary}`,
+      mitigationSteps: [
+        'Vroegsignalering bij jongeren & online netwerken: herken snelle radicalisering via sociale media, besloten chats en gamingplatformen en betrek tijdig ouders, onderwijs en gemeenten.',
+        'Weerbaarheid tegen Terrorism as a Service (TaaS): verhoog alertheid en toegangsbeveiliging rond kwetsbare objecten, gebedshuizen en evenementen.',
+        'Meld verdachte voorbereidingen, online dreigementen of ronseling direct bij Politie (0900-8844 / 112), Meld Misdaad Anoniem (0800-7000) of NCTV/AIVD.',
+      ],
+      officialUrl: dtnStatus.newsUrl,
+      documentUrl: dtnStatus.documentUrl,
+    };
+    return [dtnAdvisory, ...STATIC_NCSC_ADVISORIES];
+  }, [dtnStatus]);
+
+  const [selectedAdvisoryId, setSelectedAdvisoryId] = useState<string>('nctv-dtn-december-2026');
 
   const activeAdvisory = useMemo(() => {
-    return NCSC_ADVISORIES.find((a) => a.id === selectedAdvisoryId) || NCSC_ADVISORIES[0];
-  }, [selectedAdvisoryId]);
+    return advisories.find((a) => a.id === selectedAdvisoryId) || advisories[0];
+  }, [advisories, selectedAdvisoryId]);
 
   // SVG Gauge Math (Semi-circle from -90deg to +90deg)
   const score = activeAdvisory.gaugeScore;
@@ -296,7 +328,7 @@ export const NcscStatusBoard: React.FC<NcscStatusBoardProps> = ({ onOpenCwnPorta
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <h2 className="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight">
-                NCSC-NL, AIVD &amp; MIVD Beveiligingsadviezen
+                NCSC-NL, NCTV, AIVD &amp; MIVD Dreigingsstatus
               </h2>
               <span className="text-xs font-mono-code text-rose-700 font-semibold">
                 · Actuele Dossiers &amp; Handelingsperspectief
@@ -310,7 +342,7 @@ export const NcscStatusBoard: React.FC<NcscStatusBoardProps> = ({ onOpenCwnPorta
             <button
               type="button"
               onClick={onOpenCwnPortal}
-              className="min-h-[38px] px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
+              className="min-h-[38px] px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
             >
               <ShieldCheck className="w-4 h-4" />
               <span>NCSC CWN &amp; Maatregelen</span>
@@ -320,7 +352,7 @@ export const NcscStatusBoard: React.FC<NcscStatusBoardProps> = ({ onOpenCwnPorta
           <button
             type="button"
             onClick={() => setShowGithubHub(!showGithubHub)}
-            className="min-h-[38px] px-3 py-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 text-sky-900 border border-slate-200 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="min-h-[38px] px-3 py-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 text-sky-900 border border-slate-200 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             <FolderGit2 className="w-4 h-4 text-sky-600" />
             <span>{showGithubHub ? 'Verberg NCSC-NL GitHub' : 'NCSC-NL GitHub Repos'}</span>
@@ -330,24 +362,24 @@ export const NcscStatusBoard: React.FC<NcscStatusBoardProps> = ({ onOpenCwnPorta
             href="https://github.com/NCSC-NL"
             target="_blank"
             rel="noopener noreferrer"
-            className="min-h-[38px] px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 text-xs font-bold flex items-center gap-1.5 transition-colors"
+            className="min-h-[38px] px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
             title="Open de officiële GitHub-pagina van NCSC-NL (github.com/NCSC-NL)"
           >
             <span>github.com/NCSC-NL</span>
             <ExternalLink className="w-3.5 h-3.5" />
           </a>
 
-          <div className="flex items-center gap-1.5 text-xs font-mono-code text-emerald-700 font-semibold">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
-            <span>CSIRT-NL ACTIEF</span>
+          <div className="flex items-center gap-1.5 text-xs font-mono-code text-emerald-700 font-semibold whitespace-nowrap">
+            <span className="w-2 h-2 rounded-full bg-emerald-600" />
+            <span>CSIRT-NL &amp; NCTV ACTIEF</span>
           </div>
         </div>
       </div>
 
-      {/* Interactive NCSC-NL Advisories Selector */}
+      {/* Interactive NCSC-NL & NCTV Advisories Selector */}
       <div className="mt-4 flex flex-col justify-between space-y-3.5">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-          {NCSC_ADVISORIES.map((item) => {
+          {advisories.map((item) => {
             const isSelected = item.id === activeAdvisory.id;
             const itemTheme = getScoreTheme(item.gaugeScore);
             return (
@@ -407,6 +439,32 @@ export const NcscStatusBoard: React.FC<NcscStatusBoardProps> = ({ onOpenCwnPorta
                 </li>
               ))}
             </ul>
+            {(activeAdvisory.officialUrl || activeAdvisory.documentUrl) && (
+              <div className="mt-3 pt-3 border-t border-slate-200 flex items-center gap-2 flex-wrap">
+                {activeAdvisory.officialUrl && (
+                  <a
+                    href={activeAdvisory.officialUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="min-h-[36px] px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-900 border border-slate-300 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+                  >
+                    <span>Officieel NCTV Nieuwsbericht</span>
+                    <ExternalLink className="w-3.5 h-3.5 text-slate-500" />
+                  </a>
+                )}
+                {activeAdvisory.documentUrl && (
+                  <a
+                    href={activeAdvisory.documentUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="min-h-[36px] px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+                  >
+                    <span>DTN Rapport (PDF / Document)</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </div>

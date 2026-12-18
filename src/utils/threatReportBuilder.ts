@@ -68,6 +68,10 @@ function getDomainFromUrl(rawUrl: string): string {
 function buildReadableSourceLabel(url: string, fallbackName?: string): string {
   const domain = getDomainFromUrl(url).toLowerCase();
   if (domain.includes('ransomware.live')) return 'Ransomware.live Darkweb Dossier';
+  if (domain.includes('nctv.nl') && url.includes('/documenten/')) return 'NCTV DTN Rapport December 2026 (PDF)';
+  if (domain.includes('nctv.nl') && url.includes('/onderwerpen/d/dtn')) return 'NCTV Actueel Dreigingsniveau (DTN)';
+  if (domain.includes('nctv.nl')) return 'Officieel NCTV Nieuwsbericht (nctv.nl)';
+  if (domain.includes('rijksoverheid.nl')) return 'Rijksoverheid Publicatie';
   if (domain.includes('ncsc.nl')) return 'Officieel NCSC-NL Beveiligingsadvies';
   if (domain.includes('security.nl')) return 'Security.NL Bericht & Bronnen';
   if (domain.includes('computable.nl')) return 'Computable.nl Security Artikel';
@@ -252,6 +256,20 @@ function buildActionableSolutions(threat: ThreatItem, combinedLower: string): st
       'Isoleer getroffen servers/segmenten direct van het netwerk en schakel over op geteste, onveranderlijke (offline) back-ups.',
       'Blokkeer kwaadaardige IP-ranges/hashes uit dit dossier op firewall/EDR en monitor domeincontrollers op laterale beweging.',
       'Schakel bij vitale processen direct met NCSC-NL / Sector-CERT en Team Cybercrime (Politie) voor forensische opvolging.',
+    ];
+  }
+
+  if (
+    combinedLower.includes('dreigingsbeeld terrorisme') ||
+    combinedLower.includes('geweldsintenties') ||
+    combinedLower.includes('terrorism as a service') ||
+    combinedLower.includes('jihadisme') ||
+    combinedLower.includes('nihilistisch')
+  ) {
+    return [
+      'Signaleer vroege radicalisering (online afstomping, geweldsverheerlijking, gesloten chat/gaming-groepen) en schakel tijdig gemeente, school of wijkagent/veiligheidshuis in.',
+      'Verhoog fysieke en digitale waakzaamheid rond kwetsbare locaties, evenementen en religieuze of maatschappelijke instellingen (o.a. risico op Terrorism as a Service via uitbestede uitvoerders).',
+      'Meld verdachte voorbereidingen, online dreigementen of ronseling direct bij de Politie (0900-8844 / 112 bij spoed), Meld Misdaad Anoniem (0800-7000) of het Team AIVD/NCTV.',
     ];
   }
 
@@ -484,6 +502,32 @@ function getSpecialDossierAnalysis(combinedLower: string, titleLabel: string, ha
       '#### 2. Concrete Oplossing & Directe Maatregelen',
       '1. **Patch direct:** Werk `PTC Windchill` en `FlexPLM` bij tegen `CVE-2026-12569` en haal PLM/CAD-portalen van het publieke internet.',
       '2. **Spear-phishing bewustzijn:** Waarschuw IT- en biomedische teams voor gerichte phishing op basis van gelekte infrastructuurschema’s.',
+    ].join('\n');
+  }
+
+  if (
+    q.includes('dreigingsbeeld terrorisme') ||
+    q.includes('dtn') ||
+    q.includes('geweldsintenties') ||
+    q.includes('terrorism as a service') ||
+    q.includes('jihadisme') ||
+    q.includes('nihilistisch') ||
+    q.includes('marc kuipers')
+  ) {
+    return [
+      `### ${hasUserQuestion ? 'Direct Antwoord: ' : ''}NCTV Dreigingsbeeld Terrorisme Nederland — December 2026 (Niveau 4/5)`,
+      '',
+      '#### 1. Wat is er gebeurd & Kernbevindingen (18 december 2026)',
+      '* **Dreigingsniveau 4 (Substantieel):** De NCTV handhaaft het dreigingsniveau op **4 van 5**: er bestaat een **reële kans op een terroristische aanslag door aanhoudende geweldsintenties**.',
+      '* **Jihadisme blijft grootste factor:** Circa `500` personen in de jihadistische beweging in Nederland; gedecentraliseerde ISIS-netwerken inspireren en activeren eenlingen en lokale groepjes.',
+      '* **Online radicalisering van jongeren:** Via sociale media, besloten chatgroepen en gamingplatformen komen jongeren snel in aanraking met gewelddadige content en subculturen zoals *de Com* en de *True Crime Community* (nihilistisch extremisme; recente aanhoudingen in NL).',
+      '* **Terrorism as a Service (TaaS):** Pro-Iraanse groepen en statelijke actoren besteden online het ronselen en uitvoeren van aanslagen uit aan derden (zoals onderzocht rond de aanval op de Rotterdamse synagoge).',
+      '* **Overige richtingen:** Enkele honderden Nederlanders zijn actief in rechts-terroristische online milieus (intimidatie rond asiel/migratie), en enkele tientallen anti-institutionele extremisten zijn geweldsbereid.',
+      '',
+      '#### 2. Concrete Oplossing & Directe Maatregelen',
+      '1. **Vroegsignalering bij jongeren & online netwerken:** Betrek ouders, onderwijs, jongerenwerk en online platformen bij het herkennen van snelle, vaak verborgen online radicalisering.',
+      '2. **Waakzaamheid bij vitale & maatschappelijke objecten:** Verhoog fysieke beveiliging en toegangsmonitoring rond publieke gebouwen, gebedshuizen en evenementen vanwege het TaaS-risico.',
+      '3. **Direct melden & opvolgen:** Geef verdachte geweldsintenties of ronseling onverwijld door aan Politie (`0900-8844` / `112`), Meld Misdaad Anoniem (`0800-7000`) of de NCTV/AIVD.',
     ].join('\n');
   }
 

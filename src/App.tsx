@@ -53,6 +53,8 @@ import {
   deduplicateThreats,
   getThreatTopicFingerprint,
   sortThreatsNewestFirst,
+  DEFAULT_NCTV_DTN_STATUS,
+  NctvDtnStatusSummary,
 } from './utils/liveThreatFeedSync';
 
 // Components
@@ -150,6 +152,7 @@ export default function App() {
       : ['Cl0p .onion Tor Crawler', 'Dark Web Intel (RAMP/XSS.is)', 'Security.NL Live Feed', 'NOS Tech & Cyber'];
   });
   const [isSyncingLiveFeeds, setIsSyncingLiveFeeds] = useState<boolean>(false);
+  const [dtnStatus, setDtnStatus] = useState<NctvDtnStatusSummary>(DEFAULT_NCTV_DTN_STATUS);
 
   const [settings, setSettings] = useState<NotificationSettings>(getStoredSettings());
   const [activeTab, setActiveTab] = useState<ActiveViewTab>('HOME_OVERZICHT');
@@ -306,6 +309,9 @@ export default function App() {
             deduplicateThreats([...existingLive, ...freshBase, ...simItems])
           );
         });
+      }
+      if (result.dtnStatus) {
+        setDtnStatus(result.dtnStatus);
       }
       setLastLiveSyncTime(result.syncedAtFormatted);
       if (result.sourcesUsed.length > 0) {
@@ -996,6 +1002,82 @@ export default function App() {
             {/* ================= PAGINA 1: ACTUELE DREIGINGEN, LIVE OSINT & SAMEN DIGITAAL WEERBAAR ================= */}
             {(homeSubPage === 'PAGE_1_DREIGINGEN_EN_WEERBAARHEID' || homeSubPage === 'ALL_COMBINED') && (
               <>
+            {/* 0. ACTUELE NATIONALE MELDING: NCTV DREIGINGSBEELD TERRORISME NEDERLAND (DTN) */}
+            {(() => {
+              const matchedDtnThreat =
+                threats.find(
+                  (t) =>
+                    t.id.includes('nctv-dtn') ||
+                    t.title.toLowerCase().includes('dreigingsbeeld terrorisme nederland') ||
+                    t.title.toLowerCase().includes('aanhoudende geweldsintenties')
+                ) || liveOsintThreats[0];
+
+              return (
+                <section
+                  aria-label="NCTV Dreigingsbeeld Terrorisme Nederland"
+                  className="bg-white border border-rose-200 rounded-2xl p-4 sm:p-5 shadow-xs space-y-3"
+                >
+                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <div className="space-y-1.5 min-w-0">
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-mono-code">
+                        <span className="font-bold text-rose-700 uppercase">
+                          NCTV · DREIGINGSBEELD TERRORISME NEDERLAND (DTN)
+                        </span>
+                        <span className="text-slate-300">·</span>
+                        <span className="font-bold text-slate-900 tabular-nums">
+                          Niveau {dtnStatus.level}/{dtnStatus.maxLevel} ({dtnStatus.levelLabel})
+                        </span>
+                        <span className="text-slate-300">·</span>
+                        <span className="text-slate-600 tabular-nums">
+                          {dtnStatus.publishedDate}, {dtnStatus.publishedTime}
+                        </span>
+                      </div>
+
+                      <h3 className="text-base sm:text-lg font-extrabold text-slate-900 leading-snug">
+                        {dtnStatus.subtitle}
+                      </h3>
+
+                      <p className="text-xs sm:text-sm text-slate-700 leading-relaxed max-w-4xl">
+                        <strong className="text-slate-900">{dtnStatus.headline}.</strong>{' '}
+                        {dtnStatus.summary}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2 flex-wrap shrink-0">
+                      {matchedDtnThreat && (
+                        <button
+                          type="button"
+                          onClick={() => setDetailThreat(matchedDtnThreat)}
+                          className="min-h-[38px] px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                        >
+                          <span>Dossier &amp; Oplossing</span>
+                          <ArrowUpRight className="w-4 h-4" />
+                        </button>
+                      )}
+                      <a
+                        href={dtnStatus.newsUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="min-h-[38px] px-3 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-900 border border-slate-200 text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+                      >
+                        <span>NCTV Bericht</span>
+                        <ExternalLink className="w-3.5 h-3.5 text-slate-500" />
+                      </a>
+                      <a
+                        href={dtnStatus.documentUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="min-h-[38px] px-3 py-2 rounded-xl bg-white hover:bg-rose-50 text-rose-800 border border-rose-200 text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+                      >
+                        <span>DTN Rapport</span>
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </a>
+                    </div>
+                  </div>
+                </section>
+              );
+            })()}
+
             {/* 1. NIEUWSTE KRITIEKE DREIGINGEN & AANVALLEN (DIRECT BOVENAAN MET PAGINERING!) */}
             {(() => {
               const filteredCritical = threats.filter((t) =>
@@ -1264,7 +1346,7 @@ export default function App() {
                     <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
                       Synchroniseert automatisch{' '}
                       <span className="text-emerald-800 font-semibold">
-                        Security.NL · Computable.nl · NCSC-NL Advisories &amp; GitHub · DIVD CSIRT · DTC · Z-CERT · CERT-WM · SURFcert · Politie.nl · AIVD · Tweakers · NOS Tech · Hudson Rock · @DarkWebInformer · The Register · Ransomware.live (NL) · CISA KEV
+                        NCTV DTN · Security.NL · Computable.nl · NCSC-NL Advisories &amp; GitHub · DIVD CSIRT · DTC · Z-CERT · CERT-WM · SURFcert · Politie.nl · AIVD · Tweakers · NOS Tech · Hudson Rock · @DarkWebInformer · The Register · Ransomware.live (NL) · CISA KEV
                       </span>
                     </p>
                   </div>
@@ -1833,8 +1915,8 @@ export default function App() {
             {/* ================= PAGINA 3: NCSC STATUS BOARD, CRIMINELE NEXUS & AIL LEAK SCANNER ================= */}
             {(homeSubPage === 'PAGE_3_NCSC_STATUS_EN_AIL' || homeSubPage === 'ALL_COMBINED') && (
               <>
-            {/* 4. NCSC-NL Status Board */}
-            <NcscStatusBoard onOpenCwnPortal={() => setActiveTab('NCSC_CWN_MAATREGELEN')} />
+            {/* 4. NCSC-NL & NCTV Status Board */}
+            <NcscStatusBoard onOpenCwnPortal={() => setActiveTab('NCSC_CWN_MAATREGELEN')} dtnStatus={dtnStatus} />
 
             {/* 7. Criminologische Verbanden Spotlight Alert Card */}
             <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm">
@@ -2195,7 +2277,7 @@ export default function App() {
         {/* Tab 3: Dutch Vital Infrastructure granular overview */}
         {activeTab === 'NL_VITALE_INFRA' && (
           <div className="space-y-6">
-            <NcscStatusBoard onOpenCwnPortal={() => setActiveTab('NCSC_CWN_MAATREGELEN')} />
+            <NcscStatusBoard onOpenCwnPortal={() => setActiveTab('NCSC_CWN_MAATREGELEN')} dtnStatus={dtnStatus} />
             <DutchVitalInfraTracker />
           </div>
         )}

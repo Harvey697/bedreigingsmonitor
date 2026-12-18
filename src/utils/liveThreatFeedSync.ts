@@ -1,7 +1,39 @@
 import { ThreatItem, VitalSectorNL, ThreatSeverity, ThreatOrigin } from '../types/threat';
 
-const LIVE_OSINT_STORAGE_KEY = 'bedreigingsmonitor_live_osint_threats_v34';
-const LIVE_OSINT_META_KEY = 'bedreigingsmonitor_live_osint_meta_v34';
+const LIVE_OSINT_STORAGE_KEY = 'bedreigingsmonitor_live_osint_threats_v35';
+const LIVE_OSINT_META_KEY = 'bedreigingsmonitor_live_osint_meta_v35';
+
+export interface NctvDtnStatusSummary {
+  level: number;
+  maxLevel: number;
+  levelLabel: string;
+  subtitle: string;
+  headline: string;
+  summary: string;
+  publishedDate: string;
+  publishedTime: string;
+  publishedIso: string;
+  newsUrl: string;
+  documentUrl: string;
+  dtnPageUrl: string;
+}
+
+export const DEFAULT_NCTV_DTN_STATUS: NctvDtnStatusSummary = {
+  level: 4,
+  maxLevel: 5,
+  levelLabel: 'Substantieel',
+  subtitle: 'Reële kans op aanslag door aanhoudende geweldsintenties',
+  headline: 'Dreiging vanuit jihadisme blijft het grootst, online terroristische content voedt de geweldsdreiging',
+  summary:
+    'Het dreigingsniveau in Nederland blijft gehandhaafd op niveau 4 (substantieel) op een schaal van 5. Dat betekent dat er een reële kans is op een aanslag in Nederland. Jihadisme blijft de belangrijkste dreiging; daarnaast spelen Terrorism as a Service (pro-Iraanse groepen), online radicalisering van jongeren, rechts-extremisme, anti-institutioneel extremisme en nihilistische netwerken (zoals de Com).',
+  publishedDate: '18 december 2026',
+  publishedTime: '15:30 CET',
+  publishedIso: '2026-12-18T14:30:00Z',
+  newsUrl:
+    'https://www.nctv.nl/actueel/nieuws/2026/12/18/dreiging-vanuit-jihadisme-blijft-het-grootst-online-terroristische-content-voedt-de-geweldsdreiging',
+  documentUrl: 'https://www.nctv.nl/documenten/2026/12/18/dreigingsbeeld-terrorisme-nederland-december-2026',
+  dtnPageUrl: 'https://www.nctv.nl/onderwerpen/d/dtn',
+};
 
 export interface LiveSyncStatus {
   lastSyncedAt: string;
@@ -23,6 +55,18 @@ export interface ConnectedThreatSource {
 }
 
 export const CONNECTED_THREAT_SOURCES: ConnectedThreatSource[] = [
+  {
+    id: 'src-nctv-dtn',
+    name: 'NCTV — Dreigingsbeeld Terrorisme Nederland (DTN)',
+    category: 'OVERHEID_CSIRT',
+    countryFlag: '🇳🇱',
+    feedUrl: 'https://www.nctv.nl/onderwerpen/d/dtn',
+    websiteUrl: 'https://www.nctv.nl/onderwerpen/d/dtn',
+    description:
+      'Officieel nationaal Dreigingsbeeld Terrorisme Nederland (NCTV): Actueel dreigingsniveau (4/5 Substantieel — Reële kans op aanslag door aanhoudende geweldsintenties), jihadisme, TaaS & online radicalisering.',
+    syncMethod: 'Live NCTV Webdossier & DTN Monitor',
+    status: 'ACTIEF',
+  },
   {
     id: 'src-ncsc-nl',
     name: 'NCSC-NL (Nationaal Cyber Security Centrum)',
@@ -603,6 +647,13 @@ export function getThreatTopicFingerprint(t: {
   }
   if (combined.includes('goeree-overflakkee') || combined.includes('rgo regionale')) {
     return 'topic-booba-rgo-nl-2026';
+  }
+  if (
+    combined.includes('dreigingsbeeld terrorisme nederland') ||
+    combined.includes('nctv dtn') ||
+    combined.includes('aanhoudende geweldsintenties')
+  ) {
+    return 'topic-nctv-dtn-dec2026';
   }
 
   return (t.title || t.id || '')
@@ -1316,6 +1367,71 @@ function convertRssItemToThreat(
  */
 function getVerifiedDarkwebIntelLiveItems(): ThreatItem[] {
   return [
+    {
+      id: 'live-osint-nctv-dtn-18dec-2026',
+      title: '[NCTV DTN — 18 DEC 2026 15:30] Dreigingsbeeld Terrorisme Nederland (Niveau 4/5 Substantieel): Reële kans op aanslag door aanhoudende geweldsintenties',
+      threatActor: 'Jihadisme (ISIS), Online Extremisme, Rechts- & Nihilistisch Terrorisme, Pro-Iraanse groepen (TaaS)',
+      threatActorType: 'STAATSGESPONSORD_APT',
+      origin: 'ONBEKEND',
+      originCountry: 'Officiële NCTV / Rijksoverheid Publicatie (nctv.nl/onderwerpen/d/dtn)',
+      originFlag: '🇳🇱',
+      targetVictim: 'Nederland — Nationale Veiligheid, Publieke Ruimte, Jongeren & Maatschappelijke Doelwitten',
+      targetSector: 'RIJKSOVERHEID_EN_DEFENSIE',
+      targetLocation: 'Nederland (Dreigingsniveau 4 van 5 — Substantieel)',
+      isDutchVitalInfra: true,
+      severity: 'KRITIEK',
+      notificationTier: 'TIER_1_NL_VITAAL',
+      timestamp: '18 december 2026, 15:30 CET',
+      publishedAt: '2026-12-18T14:30:00Z',
+      attackDate: '18 december 2026',
+      attackTime: '15:30 CET',
+      realtimeStatus: 'AANVAL_NU_ACTIEF',
+      liveTelemetryMetrics: {
+        packetsPerSec: 'NCTV DTN Niveau 4/5 (Substantieel)',
+        bandwidthExfiltrated: 'Jihadisme (~500) • Online Ronseling • TaaS',
+        activeC2Connections: 4,
+      },
+      attackVector: 'Online terroristische content & ronseling (social media, chatgroepen, gaming), Terrorism as a Service (TaaS) & eenlingen',
+      mitreTechniques: ['T1583', 'T1566', 'T1598'],
+      description:
+        'In het Dreigingsbeeld Terrorisme Nederland (DTN) van 18 december 2026 handhaaft de NCTV het dreigingsniveau op 4 van 5 (substantieel): er is een reële kans op een terroristische aanslag door aanhoudende geweldsintenties. Het jihadisme blijft de grootste dreiging (circa 500 personen in NL; gedecentraliseerde ISIS-netwerken). Daarnaast waarschuwt NCTV-coördinator Marc Kuipers voor snelle online radicalisering van jongeren op sociale media en gamingplatformen, pro-Iraanse inzet van "Terrorism as a Service" (TaaS), rechts-extremistische intimidatie en geweld uit nihilistische online netwerken zoals "de Com".',
+      leakStatus: 'IN_BEHANDELING_NCSC',
+      proofSampleUrl:
+        'https://www.nctv.nl/actueel/nieuws/2026/12/18/dreiging-vanuit-jihadisme-blijft-het-grootst-online-terroristische-content-voedt-de-geweldsdreiging',
+      verifiedByCsirt: true,
+      verificationConfidenceScore: 100,
+      verificationSources: [
+        {
+          id: 'nctv-dtn-18dec-news',
+          sourceName: 'NCTV Nieuwsbericht (18 dec 2026)',
+          type: 'OVERHEID_CSIRT',
+          verified: true,
+          timestamp: '18 december 2026, 15:30 CET',
+          confidence: 'BEVESTIGD',
+          evidenceSummary:
+            'Dreiging vanuit jihadisme blijft het grootst, online terroristische content voedt de geweldsdreiging (https://www.nctv.nl/actueel/nieuws/2026/12/18/dreiging-vanuit-jihadisme-blijft-het-grootst-online-terroristische-content-voedt-de-geweldsdreiging)',
+        },
+        {
+          id: 'nctv-dtn-18dec-pdf',
+          sourceName: 'NCTV DTN Rapport December 2026 (54 pagina’s)',
+          type: 'OVERHEID_CSIRT',
+          verified: true,
+          timestamp: '18 december 2026, 15:30 CET',
+          confidence: 'BEVESTIGD',
+          evidenceSummary:
+            'Officieel DTN-rapport december 2026 (https://www.nctv.nl/documenten/2026/12/18/dreigingsbeeld-terrorisme-nederland-december-2026)',
+        },
+        {
+          id: 'nctv-dtn-main',
+          sourceName: 'NCTV Dreigingsniveau Overzicht (nctv.nl/onderwerpen/d/dtn)',
+          type: 'OVERHEID_CSIRT',
+          verified: true,
+          timestamp: '18 december 2026, 15:30 CET',
+          confidence: 'BEVESTIGD',
+          evidenceSummary: 'Actueel Dreigingsbeeld Terrorisme Nederland overzicht (https://www.nctv.nl/onderwerpen/d/dtn)',
+        },
+      ],
+    },
     {
       id: 'live-osint-hudsonrock-nemesiis-12dec-2026',
       title: '[HUDSON ROCK / INFOSTEALERS.COM — 12 DEC 2026] Tweede NemesIIS-aanvalscampagne treft 527 IIS-hosts bij 273 organisaties, waaronder 5 Nederlandse bedrijven (.nl)',
@@ -2679,6 +2795,7 @@ export function getCachedLiveThreats(): {
  */
 export async function syncLiveThreatFeeds(): Promise<{
   liveThreats: ThreatItem[];
+  dtnStatus: NctvDtnStatusSummary;
   sourcesUsed: string[];
   syncedAtFormatted: string;
 }> {
@@ -2692,6 +2809,8 @@ export async function syncLiveThreatFeeds(): Promise<{
     'Abuse.ch IoC',
     'KrebsOnSecurity',
   ];
+
+  let liveDtnStatus: NctvDtnStatusSummary = DEFAULT_NCTV_DTN_STATUS;
 
   // 1. Try Server-Side Live Feed Sync — same-origin (/api/threats/live-sync) met no-store & mobiel-vriendelijke timeout
   if (typeof window !== 'undefined') {
@@ -2708,13 +2827,17 @@ export async function syncLiveThreatFeeds(): Promise<{
         const contentType = res.headers.get('content-type') || '';
         if (res.ok && contentType.includes('application/json')) {
           const data = await res.json();
+          if (data.dtnStatus && typeof data.dtnStatus.level === 'number') {
+            liveDtnStatus = data.dtnStatus;
+          }
           if (Array.isArray(data.liveThreats) && data.liveThreats.length > 0) {
             const baseTs = Date.now();
             data.liveThreats.forEach((item: ThreatItem, i: number) => {
               const cleanTitle = (item.title || '').replace(/^\[LIVE\]\s*/i, '');
               const isLiveRssOrSrv =
                 (item.id?.startsWith('live-osint-rss-') || item.id?.startsWith('live-osint-srv-')) &&
-                !item.id?.startsWith('live-osint-srv-rwnl-');
+                !item.id?.startsWith('live-osint-srv-rwnl-') &&
+                !item.id?.startsWith('live-osint-srv-nctv-dtn-');
               if (isLiveRssOrSrv && !isGenuineCyberThreat(cleanTitle, item.description || '')) {
                 return;
               }
@@ -3005,7 +3128,8 @@ export async function syncLiveThreatFeeds(): Promise<{
 
   return {
     liveThreats: finalLiveThreats,
-    sourcesUsed: sourcesUsed.length > 0 ? sourcesUsed : ['NCSC-NL, DIVD CSIRT, Security.NL, Ransomware.live & CISA KEV'],
+    dtnStatus: liveDtnStatus,
+    sourcesUsed: sourcesUsed.length > 0 ? sourcesUsed : ['NCTV DTN, NCSC-NL, DIVD CSIRT, Security.NL, Ransomware.live & CISA KEV'],
     syncedAtFormatted,
   };
 }
