@@ -84,6 +84,7 @@ import { GitHubPushModal } from './components/GitHubPushModal';
 import { SocialAndMediaShareModal } from './components/SocialAndMediaShareModal';
 import { getDefaultExecutiveSummary, downloadSocialSummaryPdf } from './utils/pdfExport';
 import { buildStructuredThreatBrief } from './utils/threatReportBuilder';
+import { buildDailyNewsletterDigest } from './utils/newsletterDigest';
 
 type ActiveViewTab =
   | 'HOME_OVERZICHT'
@@ -212,6 +213,23 @@ export default function App() {
     return '';
   });
   const [newsletterEmailSent, setNewsletterEmailSent] = useState<boolean>(false);
+  const [newsletterMailConfigured, setNewsletterMailConfigured] = useState<boolean | null>(null);
+  const [newsletterMailReason, setNewsletterMailReason] = useState<string>('');
+  const [isSendingDailyDigest, setIsSendingDailyDigest] = useState<boolean>(false);
+  const [isNewsletterPreviewOpen, setIsNewsletterPreviewOpen] = useState<boolean>(false);
+  const [copiedNewsletterDigest, setCopiedNewsletterDigest] = useState<boolean>(false);
+
+  useEffect(() => {
+    const emailQuery = subscribedNewsletterEmail ? `?email=${encodeURIComponent(subscribedNewsletterEmail)}` : '';
+    fetch(`/api/newsletter/status${emailQuery}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data && typeof data.mailConfigured === 'boolean') {
+          setNewsletterMailConfigured(data.mailConfigured);
+        }
+      })
+      .catch(() => {});
+  }, [subscribedNewsletterEmail]);
 
   const handleNewsletterSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -224,9 +242,12 @@ export default function App() {
 
     setNewsletterStatus('submitting');
     setNewsletterFeedbackMsg('');
+    setNewsletterMailReason('');
 
-    let resolvedMsg = `Aanmelding bevestigd voor ${cleanedEmail}.`;
+    let resolvedMsg = `Aanmelding lokaal opgeslagen voor ${cleanedEmail}.`;
     let sentEmail = false;
+    let mailCfg: boolean | null = null;
+    let reasonStr = '';
 
     try {
       const res = await fetch('/api/newsletter/subscribe', {
@@ -240,11 +261,15 @@ export default function App() {
       if (res.ok) {
         const data = await res.json();
         sentEmail = Boolean(data?.emailSent);
+        if (typeof data?.mailConfigured === 'boolean') {
+          mailCfg = data.mailConfigured;
+        }
+        reasonStr = data?.emailReason || '';
         resolvedMsg =
           data?.message ||
           (sentEmail
-            ? `U bent aangemeld! Er is een bevestigingsmail verstuurd naar ${cleanedEmail}.`
-            : `Aanmelding bevestigd en opgeslagen voor ${cleanedEmail}.`);
+            ? `U bent aangemeld! Het bevestigingsbericht mét het actuele dagoverzicht is direct verstuurd naar ${cleanedEmail}.`
+            : `Aanmelding opgeslagen voor ${cleanedEmail}, maar e-mail kon nog niet worden verstuurd.`);
       } else {
         const errData = await res.json().catch(() => null);
         if (errData?.error && res.status === 400) {
@@ -254,18 +279,59 @@ export default function App() {
         }
       }
     } catch {
-      // Fallback op client-opslag wanneer backend tijdelijk niet bereikbaar is
+      resolvedMsg = `Aanmelding lokaal bewaard voor ${cleanedEmail}, maar de mailserver was niet bereikbaar.`;
     }
 
     if (typeof window !== 'undefined') {
       localStorage.setItem('bedreigingsmonitor_newsletter_email', cleanedEmail);
       localStorage.setItem('bedreigingsmonitor_newsletter_frequency', newsletterFrequency);
     }
+    if (mailCfg !== null) {
+      setNewsletterMailConfigured(mailCfg);
+    }
+    setNewsletterMailReason(reasonStr);
     setSubscribedNewsletterEmail(cleanedEmail);
     setNewsletterEmail('');
     setNewsletterEmailSent(sentEmail);
     setNewsletterFeedbackMsg(resolvedMsg);
     setNewsletterStatus('success');
+  };
+
+  const handleSendDailyDigestNow = async () => {
+    if (!subscribedNewsletterEmail) return;
+    setIsSendingDailyDigest(true);
+    try {
+      const res = await fetch('/api/newsletter/send-daily', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: subscribedNewsletterEmail, force: true }),
+      });
+      const data = await res.json().catch(() => null);
+      if (data && typeof data.mailConfigured === 'boolean') {
+        setNewsletterMailConfigured(data.mailConfigured);
+      }
+      if (data?.sentCount > 0) {
+        setNewsletterEmailSent(true);
+        setNewsletterMailReason('');
+        setNewsletterFeedbackMsg(`Dagelijks overzicht van vandaag direct verstuurd naar ${subscribedNewsletterEmail}.`);
+      } else if (data?.mailConfigured === false || data?.reason === 'SMTP_NOT_CONFIGURED') {
+        setNewsletterEmailSent(false);
+        setNewsletterMailReason('SMTP_NOT_CONFIGURED');
+        setNewsletterFeedbackMsg(
+          'Kan nog niet mailen: voeg RESEND_API_KEY (of SMTP_PASS) toe in Vercel Environment Variables / AI Studio Secrets.'
+        );
+      } else {
+        setNewsletterEmailSent(false);
+        setNewsletterMailReason(data?.reason || 'MAIL_ERROR');
+        setNewsletterFeedbackMsg(
+          `Verzenden mislukt (${data?.errorDetail || data?.reason || 'onbekende fout'}).`
+        );
+      }
+    } catch {
+      setNewsletterFeedbackMsg('Kon geen verbinding maken met /api/newsletter/send-daily.');
+    } finally {
+      setIsSendingDailyDigest(false);
+    }
   };
 
   // Live OSINT & NCSC-NL Real-time Synchronizer (houdt meldingen 24/7 actueel)
@@ -2724,10 +2790,20 @@ export default function App() {
               </div>
 
               {newsletterStatus === 'success' && subscribedNewsletterEmail ? (
-                <div className="flex flex-col gap-1.5 bg-white border border-emerald-300 rounded-xl px-4 py-3 shadow-xs">
+                <div
+                  className={`flex flex-col gap-2 bg-white border rounded-xl px-4 py-3 shadow-xs ${
+                    newsletterMailConfigured === false || newsletterMailReason === 'SMTP_NOT_CONFIGURED'
+                      ? 'border-amber-300'
+                      : 'border-emerald-300'
+                  }`}
+                >
                   <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5">
-                    <div className="flex items-center gap-2 text-emerald-800 text-xs sm:text-sm font-bold">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <div className="flex items-center gap-2 text-slate-900 text-xs sm:text-sm font-bold">
+                      <CheckCircle2
+                        className={`w-4 h-4 shrink-0 ${
+                          newsletterMailConfigured === false ? 'text-amber-600' : 'text-emerald-600'
+                        }`}
+                      />
                       <span>
                         Aangemeld (<span className="font-mono-code">{subscribedNewsletterEmail}</span> ·{' '}
                         {newsletterFrequency === 'DIRECT_KRITIEK' ? 'Direct bij kritieke alerts' : 'Dagelijks overzicht'})
@@ -2745,11 +2821,46 @@ export default function App() {
                       Wijzigen
                     </button>
                   </div>
+
                   {newsletterFeedbackMsg && (
-                    <p className={`text-xs ${newsletterEmailSent ? 'text-emerald-700 font-semibold' : 'text-slate-600'}`}>
+                    <p
+                      className={`text-xs leading-relaxed ${
+                        newsletterEmailSent
+                          ? 'text-emerald-700 font-semibold'
+                          : newsletterMailConfigured === false || newsletterMailReason
+                          ? 'text-amber-800 font-semibold'
+                          : 'text-slate-600'
+                      }`}
+                    >
                       {newsletterFeedbackMsg}
                     </p>
                   )}
+
+                  {newsletterMailConfigured === false && !newsletterFeedbackMsg.includes('RESEND_API_KEY') && (
+                    <p className="text-xs text-amber-800 font-semibold leading-relaxed">
+                      E-mailverzending staat op deze server nog niet geactiveerd: stel <code className="font-mono-code">RESEND_API_KEY</code> (of <code className="font-mono-code">SMTP_PASS</code>) in om dagelijkse mails om 08:00 CET te ontvangen.
+                    </p>
+                  )}
+
+                  <div className="flex items-center gap-2 flex-wrap pt-1">
+                    <button
+                      type="button"
+                      onClick={handleSendDailyDigestNow}
+                      disabled={isSendingDailyDigest}
+                      className="min-h-[34px] px-3 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${isSendingDailyDigest ? 'animate-spin' : ''}`} />
+                      <span>{isSendingDailyDigest ? 'Verzenden...' : 'Stuur dagoverzicht nu'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsNewsletterPreviewOpen(true)}
+                      className="min-h-[34px] px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-900 border border-slate-200 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <Eye className="w-3.5 h-3.5 text-slate-700" />
+                      <span>Bekijk nieuwsbrief vandaag</span>
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <form
@@ -2799,11 +2910,244 @@ export default function App() {
               <p className="mt-2 text-xs font-semibold text-rose-700">{newsletterFeedbackMsg}</p>
             )}
             {newsletterStatus !== 'error' && (
-              <p className="mt-2 text-[11px] font-mono-code text-slate-500">
-                Kosteloos · Geen spam · Alleen geverifieerde Nederlandse en Europese CTI-alerts
-              </p>
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-code text-slate-500">
+                <span>
+                  Kosteloos · Dagelijks om 08:00 CET · {newsletterMailConfigured === true ? 'Mailserver actief' : newsletterMailConfigured === false ? 'Mailserver vereist RESEND_API_KEY of SMTP_PASS' : 'Alleen geverifieerde Nederlandse CTI & NCTV alerts'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setIsNewsletterPreviewOpen(true)}
+                  className="text-emerald-700 hover:text-emerald-900 underline font-semibold cursor-pointer"
+                >
+                  Bekijk dagoverzicht van vandaag
+                </button>
+              </div>
             )}
           </div>
+
+          {/* Dagelijkse Nieuwsbrief Voorbeeld Modal */}
+          {isNewsletterPreviewOpen && (() => {
+            const digest = buildDailyNewsletterDigest({
+              threats,
+              dtnStatus,
+              recipientEmail: subscribedNewsletterEmail || undefined,
+              frequency: newsletterFrequency,
+            });
+            const topSix = threats.slice(0, 6);
+
+            return (
+              <div
+                onClick={() => setIsNewsletterPreviewOpen(false)}
+                className="fixed inset-0 z-[80] flex items-center justify-center p-2.5 sm:p-4 bg-slate-900/55 backdrop-blur-xs"
+              >
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  className="bg-white border border-slate-200 rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden"
+                >
+                  <div className="p-4 sm:p-5 bg-slate-900 text-white flex items-start justify-between gap-3">
+                    <div className="space-y-1 min-w-0">
+                      <div className="text-xs font-mono-code font-bold text-emerald-400">
+                        BEDREIGINGSMONITOR.NL · DAGELIJKSE NIEUWSBRIEF ({digest.dateLabel.toUpperCase()})
+                      </div>
+                      <h3 className="text-base sm:text-lg font-extrabold leading-snug">
+                        {digest.subject}
+                      </h3>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsNewsletterPreviewOpen(false)}
+                      className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer shrink-0"
+                      aria-label="Sluiten"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <div className="p-4 sm:p-5 overflow-y-auto space-y-4">
+                    <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                      Elke ochtend het belangrijkste veiligheids- en cybernieuws in Nederland en België, in begrijpelijk Nederlands.
+                    </p>
+
+                    <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 space-y-2">
+                      <div className="text-xs font-mono-code font-bold text-rose-800">
+                        LANDELIJK DREIGINGSBEELD (NCTV) · NIVEAU {dtnStatus.level} VAN {dtnStatus.maxLevel} ({dtnStatus.levelLabel.toUpperCase()})
+                      </div>
+                      <div className="text-sm sm:text-base font-extrabold text-slate-900">{dtnStatus.subtitle}</div>
+                      <ul className="space-y-1 text-xs sm:text-sm text-slate-700 leading-relaxed list-disc pl-4">
+                        <li>
+                          <strong className="text-slate-900">Wat:</strong> {dtnStatus.headline}. {dtnStatus.summary}
+                        </li>
+                        <li>
+                          <strong className="text-slate-900">Wanneer:</strong> Laatst bijgewerkt op {dtnStatus.publishedDate} ({dtnStatus.publishedTime}).
+                        </li>
+                        <li>
+                          <strong className="text-slate-900">Wie is betrokken:</strong> NCTV en betrokken Nederlandse veiligheidsdiensten.
+                        </li>
+                        <li>
+                          <strong className="text-slate-900">Waar moet u op letten:</strong> Wees alert op signalen van online radicalisering en meld verdachte situaties bij de Politie (0900-8844 / 112 bij spoed) of Meld Misdaad Anoniem (0800-7000).
+                        </li>
+                      </ul>
+                      <div className="flex items-center gap-2 pt-1 flex-wrap">
+                        <a
+                          href={dtnStatus.newsUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-xs font-bold text-white bg-rose-700 hover:bg-rose-800 px-3 py-1.5 rounded-lg inline-flex items-center gap-1"
+                        >
+                          <span>NCTV nieuwsbericht</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                        <a
+                          href={dtnStatus.documentUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-xs font-bold text-rose-800 bg-white border border-rose-300 hover:bg-rose-100 px-3 py-1.5 rounded-lg inline-flex items-center gap-1"
+                        >
+                          <span>DTN-rapport (PDF)</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      </div>
+                    </div>
+
+                    <div className="space-y-3">
+                      <div className="text-xs font-mono-code font-bold text-slate-600 uppercase">
+                        Belangrijkste meldingen van vandaag ({topSix.length})
+                      </div>
+                      {topSix.map((item, idx) => {
+                        const b = buildStructuredThreatBrief(item);
+                        const badgeClass =
+                          b.categoryTone === 'rose'
+                            ? 'bg-rose-50 text-rose-800 border-rose-200'
+                            : b.categoryTone === 'amber'
+                            ? 'bg-amber-50 text-amber-800 border-amber-200'
+                            : b.categoryTone === 'sky'
+                            ? 'bg-sky-50 text-sky-800 border-sky-200'
+                            : b.categoryTone === 'emerald'
+                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                            : 'bg-slate-100 text-slate-700 border-slate-300';
+                        const primaryLink =
+                          b.links.find((l) => !l.domain.includes('bedreigingsmonitor.nl')) || b.links[0];
+
+                        return (
+                          <div key={item.id} className="p-4 rounded-xl bg-white border border-slate-200 space-y-2.5 shadow-xs">
+                            <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                              <span className={`px-2 py-0.5 rounded-full border font-bold uppercase tracking-wide ${badgeClass}`}>
+                                #{idx + 1} · {b.categoryLabel}
+                              </span>
+                              <span className="text-slate-500 font-medium">
+                                {b.sectorLabel} · Bron: {b.sourceLabel}
+                              </span>
+                            </div>
+
+                            <div className="text-sm sm:text-base font-extrabold text-slate-900 leading-snug">
+                              {b.headline}
+                            </div>
+
+                            <div className="text-xs sm:text-sm text-slate-800 leading-relaxed">
+                              <strong className="text-slate-900 block mb-0.5">Wat is er gebeurd:</strong>
+                              {b.wat}
+                            </div>
+
+                            <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-1.5 leading-relaxed">
+                              <div>
+                                <strong className="text-slate-900">Wanneer:</strong> {b.wanneer.gemeld}{' '}
+                                <span className="text-slate-500">({b.wanneer.status})</span>
+                                {b.wanneer.context && (
+                                  <div className="text-[11px] text-slate-500 mt-0.5">{b.wanneer.context}</div>
+                                )}
+                              </div>
+                              <div>
+                                <strong className="text-slate-900 block mb-0.5">Wie is betrokken:</strong>
+                                <ul className="list-disc pl-4 space-y-0.5">
+                                  <li>
+                                    <strong>{b.wie.slachtofferLabel}:</strong> {b.wie.slachtoffer}
+                                  </li>
+                                  <li>
+                                    <strong>{b.wie.actorLabel}:</strong> {b.wie.actor}
+                                  </li>
+                                  <li>
+                                    <strong>Locatie:</strong> {b.wie.locatie}
+                                  </li>
+                                  {b.wie.ketenOfInstanties && (
+                                    <li>
+                                      <strong>Instanties / keten:</strong> {b.wie.ketenOfInstanties}
+                                    </li>
+                                  )}
+                                </ul>
+                              </div>
+                            </div>
+
+                            <div className="text-xs text-slate-700 bg-slate-100 border-l-3 border-slate-500 px-3 py-2 rounded-r-lg leading-relaxed">
+                              <strong className="text-slate-900">Impact &amp; waarom belangrijk:</strong> {b.impact}
+                            </div>
+
+                            <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-950 space-y-1">
+                              <div className="text-[11px] font-bold uppercase tracking-wide text-emerald-800">
+                                {b.solutionHeading}
+                              </div>
+                              <ul className="list-disc pl-4 space-y-1 leading-relaxed">
+                                {b.oplossing.slice(0, 3).map((step, sIdx) => (
+                                  <li key={sIdx}>{step}</li>
+                                ))}
+                              </ul>
+                            </div>
+
+                            {primaryLink && (
+                              <a
+                                href={primaryLink.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 hover:text-emerald-900 underline"
+                              >
+                                <span>Lees bron: {primaryLink.label}</span>
+                                <ExternalLink className="w-3 h-3" />
+                              </a>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="p-4 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                          navigator.clipboard.writeText(digest.textBody).catch(() => {});
+                        }
+                        setCopiedNewsletterDigest(true);
+                        setTimeout(() => setCopiedNewsletterDigest(false), 2000);
+                      }}
+                      className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-900 text-xs font-bold cursor-pointer"
+                    >
+                      {copiedNewsletterDigest ? 'Gekopieerd!' : 'Kopieer tekst voor e-mail'}
+                    </button>
+
+                    <div className="flex items-center gap-2">
+                      {subscribedNewsletterEmail && (
+                        <button
+                          type="button"
+                          onClick={handleSendDailyDigestNow}
+                          disabled={isSendingDailyDigest}
+                          className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold cursor-pointer"
+                        >
+                          {isSendingDailyDigest ? 'Verzenden...' : `Verstuur naar ${subscribedNewsletterEmail}`}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setIsNewsletterPreviewOpen(false)}
+                        className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-900 text-xs font-bold cursor-pointer"
+                      >
+                        Sluiten
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Officiële Disclaimer Balk in Footer */}
           <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-start sm:items-center gap-2.5 text-slate-700 text-xs sm:text-sm">

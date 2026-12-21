@@ -899,11 +899,11 @@ export function classifySectorAndVictim(title: string, description: string): {
     };
   }
   if (
-    text.includes('rotterdam') ||
     text.includes('haven') ||
     text.includes('portbase') ||
     text.includes('maasvlakte') ||
-    text.includes('container')
+    text.includes('container') ||
+    (text.includes('rotterdam') && !text.includes('rechtbank') && !text.includes('openbaar ministerie') && !text.includes('strafzaak'))
   ) {
     return {
       sector: 'HAVEN_EN_LOGISTIEK',

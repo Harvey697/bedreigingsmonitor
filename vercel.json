@@ -51,5 +51,11 @@
       "source": "/((?!api/|\\.well-known/|security\\.txt).*)",
       "destination": "/index.html"
     }
+  ],
+  "crons": [
+    {
+      "path": "/api/newsletter/send-daily",
+      "schedule": "0 7 * * *"
+    }
   ]
 }

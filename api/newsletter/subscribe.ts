@@ -1,67 +1,72 @@
 import nodemailer from 'nodemailer';
+import { buildDailyNewsletterDigest } from '../../src/utils/newsletterDigest.ts';
 
 // Vercel Serverless Function: /api/newsletter/subscribe
 const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Origin, X-Requested-With, Content-Type, Accept',
 };
 
 const cleanEnv = (val?: string): string =>
   (val || '').trim().replace(/^["']|["']$/g, '').trim();
 
-async function sendConfirmationEmail(
-  email: string,
-  frequency: 'DAGELIJKS' | 'DIRECT_KRITIEK'
-): Promise<{ sent: boolean; reason?: string }> {
-  const freqLabel =
-    frequency === 'DIRECT_KRITIEK'
-      ? 'Direct bij kritieke cyberalerts'
-      : 'Dagelijks overzicht van cyberdreigingen';
+async function fetchLiveSnapshotForRequest(requestUrl: string): Promise<{ liveThreats: any[]; dtnStatus: any }> {
+  try {
+    const origin = new URL(requestUrl).origin;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5500);
+    const res = await fetch(`${origin}/api/threats/live-sync`, {
+      signal: controller.signal,
+      headers: { Accept: 'application/json' },
+    });
+    clearTimeout(timer);
+    if (res.ok) {
+      const data = await res.json();
+      return {
+        liveThreats: Array.isArray(data?.liveThreats) ? data.liveThreats : [],
+        dtnStatus: data?.dtnStatus || null,
+      };
+    }
+  } catch {
+    // fallback to built-in DTN summary
+  }
+  return { liveThreats: [], dtnStatus: null };
+}
+
+async function saveContactToResendAudience(email: string, frequency: 'DAGELIJKS' | 'DIRECT_KRITIEK'): Promise<boolean> {
+  const resendApiKey = cleanEnv(process.env.RESEND_API_KEY);
+  const audienceId = cleanEnv(process.env.RESEND_AUDIENCE_ID);
+  if (!resendApiKey || !audienceId) return false;
+  try {
+    const res = await fetch(`https://api.resend.com/audiences/${audienceId}/contacts`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${resendApiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        email,
+        first_name: frequency,
+        unsubscribed: false,
+      }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+async function sendDigestEmail(params: {
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
+}): Promise<{ sent: boolean; mailConfigured: boolean; provider: 'resend' | 'smtp' | 'none'; reason?: string; errorDetail?: string }> {
   const fromAddress =
     cleanEnv(process.env.SMTP_FROM) || 'Bedreigingsmonitor.nl <info@bedreigingsmonitor.nl>';
-  const subject = 'Bevestiging aanmelding CTI-nieuwsbrief — Bedreigingsmonitor.nl';
-  const textBody = [
-    'Beste lezer,',
-    '',
-    'Hartelijk dank voor uw aanmelding voor de CTI-nieuwsbrief van Bedreigingsmonitor.nl.',
-    '',
-    `Gekozen frequentie: ${freqLabel}`,
-    `Geregistreerd e-mailadres: ${email}`,
-    '',
-    'U ontvangt voortaan actuele meldingen over kritieke Nederlandse cyberaanvallen, ransomware-claims en NCSC-NL noodupdates.',
-    '',
-    'Bekijk het actuele overzicht op: https://bedreigingsmonitor.nl',
-    'Uitschrijven of voorkeur aanpassen? Beantwoord deze e-mail of mail naar info@bedreigingsmonitor.nl.',
-    '',
-    'Met vriendelijke groet,',
-    'Bedreigingsmonitor.nl',
-  ].join('\n');
-
-  const htmlBody = `
-    <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#0f172a;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;">
-      <h2 style="margin:0 0 12px;color:#047857;font-size:20px;">Aanmelding Nieuwsbrief Bevestigd</h2>
-      <p style="margin:0 0 14px;line-height:1.6;">Beste lezer,</p>
-      <p style="margin:0 0 14px;line-height:1.6;">
-        Hartelijk dank voor uw aanmelding voor de <strong>CTI-nieuwsbrief van Bedreigingsmonitor.nl</strong>.
-      </p>
-      <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:8px;padding:12px 16px;margin:0 0 16px;">
-        <p style="margin:0 0 6px;font-size:14px;"><strong>E-mailadres:</strong> ${email}</p>
-        <p style="margin:0;font-size:14px;"><strong>Frequentie:</strong> ${freqLabel}</p>
-      </div>
-      <p style="margin:0 0 16px;line-height:1.6;">
-        U blijft op de hoogte van kritieke Nederlandse cyberaanvallen, ransomware-claims en NCSC-NL noodupdates.
-      </p>
-      <p style="margin:0 0 18px;">
-        <a href="https://bedreigingsmonitor.nl" style="display:inline-block;background:#047857;color:#ffffff;text-decoration:none;font-weight:bold;padding:10px 18px;border-radius:8px;">Open Bedreigingsmonitor.nl</a>
-      </p>
-      <p style="margin:0;font-size:12px;color:#64748b;">
-        Wilt u zich uitschrijven? Stuur een bericht naar <a href="mailto:info@bedreigingsmonitor.nl" style="color:#047857;">info@bedreigingsmonitor.nl</a>.
-      </p>
-    </div>
-  `.trim();
-
   const resendApiKey = cleanEnv(process.env.RESEND_API_KEY);
+
   if (resendApiKey) {
     try {
       const resendRes = await fetch('https://api.resend.com/emails', {
@@ -72,25 +77,44 @@ async function sendConfirmationEmail(
         },
         body: JSON.stringify({
           from: fromAddress,
-          to: [email],
+          to: [params.to],
           reply_to: 'info@bedreigingsmonitor.nl',
-          subject,
-          text: textBody,
-          html: htmlBody,
+          subject: params.subject,
+          text: params.text,
+          html: params.html,
         }),
       });
       if (resendRes.ok) {
-        return { sent: true };
+        return { sent: true, mailConfigured: true, provider: 'resend' };
       }
-      return { sent: false, reason: 'RESEND_ERROR' };
-    } catch {
-      return { sent: false, reason: 'RESEND_NETWORK_ERROR' };
+      const errTxt = await resendRes.text().catch(() => '');
+      return {
+        sent: false,
+        mailConfigured: true,
+        provider: 'resend',
+        reason: 'RESEND_ERROR',
+        errorDetail: `Resend HTTP ${resendRes.status}: ${errTxt.slice(0, 180)}`,
+      };
+    } catch (err: any) {
+      return {
+        sent: false,
+        mailConfigured: true,
+        provider: 'resend',
+        reason: 'RESEND_NETWORK_ERROR',
+        errorDetail: err?.message || 'Netwerkfout naar api.resend.com',
+      };
     }
   }
 
   const smtpPass = cleanEnv(process.env.SMTP_PASS);
   if (!smtpPass) {
-    return { sent: false, reason: 'SMTP_NOT_CONFIGURED' };
+    return {
+      sent: false,
+      mailConfigured: false,
+      provider: 'none',
+      reason: 'SMTP_NOT_CONFIGURED',
+      errorDetail: 'RESEND_API_KEY en SMTP_PASS ontbreken in Vercel Environment Variables.',
+    };
   }
 
   const smtpHost = cleanEnv(process.env.SMTP_HOST) || 'mail.mijndomein.nl';
@@ -106,27 +130,54 @@ async function sendConfirmationEmail(
         user: smtpUser,
         pass: smtpPass,
       },
-      connectionTimeout: 8000,
+      connectionTimeout: 9000,
     });
 
     await transporter.sendMail({
       from: fromAddress,
-      to: email,
+      to: params.to,
       replyTo: 'info@bedreigingsmonitor.nl',
-      subject,
-      text: textBody,
-      html: htmlBody,
+      subject: params.subject,
+      text: params.text,
+      html: params.html,
     });
 
-    return { sent: true };
-  } catch (err) {
+    return { sent: true, mailConfigured: true, provider: 'smtp' };
+  } catch (err: any) {
     console.error('[Nieuwsbrief] SMTP verzendfout:', err);
-    return { sent: false, reason: 'SMTP_SEND_FAILED' };
+    return {
+      sent: false,
+      mailConfigured: true,
+      provider: 'smtp',
+      reason: 'SMTP_SEND_FAILED',
+      errorDetail: err?.message || 'SMTP verbinding of authenticatie mislukt',
+    };
   }
 }
 
 export async function OPTIONS() {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
+}
+
+export async function GET() {
+  const resendApiKey = cleanEnv(process.env.RESEND_API_KEY);
+  const smtpPass = cleanEnv(process.env.SMTP_PASS);
+  const mailConfigured = Boolean(resendApiKey || smtpPass);
+  return new Response(
+    JSON.stringify({
+      success: true,
+      mailConfigured,
+      provider: resendApiKey ? 'resend' : smtpPass ? 'smtp' : 'none',
+      audienceConfigured: Boolean(cleanEnv(process.env.RESEND_AUDIENCE_ID)),
+    }),
+    {
+      status: 200,
+      headers: {
+        ...CORS_HEADERS,
+        'Content-Type': 'application/json; charset=utf-8',
+      },
+    }
+  );
 }
 
 export async function POST(request: Request) {
@@ -156,21 +207,46 @@ export async function POST(request: Request) {
       );
     }
 
-    const emailResult = await sendConfirmationEmail(email, frequency);
+    const [{ liveThreats, dtnStatus }, audienceSaved] = await Promise.all([
+      fetchLiveSnapshotForRequest(request.url),
+      saveContactToResendAudience(email, frequency),
+    ]);
+
+    const digest = buildDailyNewsletterDigest({
+      threats: liveThreats,
+      dtnStatus,
+      recipientEmail: email,
+      frequency,
+      isConfirmationIncluded: true,
+    });
+
+    const emailResult = await sendDigestEmail({
+      to: email,
+      subject: digest.subject,
+      text: digest.textBody,
+      html: digest.htmlBody,
+    });
 
     return new Response(
       JSON.stringify({
         success: true,
+        mailConfigured: emailResult.mailConfigured,
+        provider: emailResult.provider,
+        audienceSaved,
         emailSent: emailResult.sent,
         emailReason: emailResult.reason,
+        emailErrorDetail: emailResult.errorDetail,
         subscriber: {
           email,
           frequency,
           subscribedAt: new Date().toISOString(),
         },
+        preview: digest,
         message: emailResult.sent
-          ? `U bent aangemeld! Er is een bevestigingsmail verstuurd naar ${email}.`
-          : `Aanmelding bevestigd en opgeslagen voor ${email}.`,
+          ? `U bent aangemeld! Het bevestigingsbericht mét het actuele dagoverzicht is direct verstuurd naar ${email}.`
+          : emailResult.mailConfigured
+          ? `Aanmelding ontvangen voor ${email}, maar verzenden mislukte (${emailResult.reason || 'MAIL_ERROR'}).`
+          : `Aanmelding lokaal opgeslagen voor ${email}, maar er kan nog geen e-mail verstuurd worden omdat RESEND_API_KEY of SMTP_PASS nog niet in Vercel Environment Variables staat.`,
       }),
       {
         status: 201,

@@ -731,7 +731,10 @@ export async function GET(_request: Request) {
                 sector = 'VOEDSEL_EN_AGRO';
                 victim = 'Albert Heijn / Ahold Delhaize & Levensmiddelenketen NL';
                 location = 'Zaandam / Landelijk, Nederland';
-              } else if (lower.includes('rotterdam') || lower.includes('haven')) {
+              } else if (
+                (lower.includes('haven') || lower.includes('portbase') || lower.includes('maasvlakte')) ||
+                (lower.includes('rotterdam') && !lower.includes('rechtbank') && !lower.includes('openbaar ministerie') && !lower.includes('strafzaak'))
+              ) {
                 sector = 'HAVEN_EN_LOGISTIEK';
                 victim = 'Havenbedrijf Rotterdam & Maritieme Logistiek';
                 location = 'Rotterdam, Nederland';
@@ -749,6 +752,10 @@ export async function GET(_request: Request) {
                 sector = 'TELECOM_EN_INTERNET';
                 victim = 'Akira Ransomware-Infrastructuur & Bulletproof Hoster m00nservice (NL Takedown)';
                 location = 'Nederland (Politie Team Cybercrime Takedown)';
+              } else if (lower.includes('belgische belastingdienst') || lower.includes('fod financi')) {
+                sector = 'RIJKSOVERHEID_EN_DEFENSIE';
+                victim = 'FOD Financiën (Belgische belastingdienst)';
+                location = 'België (ook relevant voor NL-grensarbeiders)';
               } else if (lower.includes('aivd') || lower.includes('politie') || lower.includes('gemeente') || lower.includes('belastingdienst')) {
                 sector = 'RIJKSOVERHEID_EN_DEFENSIE';
                 victim = 'Rijksoverheid, Politie & Publieke Sector NL';

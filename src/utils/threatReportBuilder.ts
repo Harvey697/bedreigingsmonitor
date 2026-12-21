@@ -9,18 +9,27 @@ export interface ThreatBriefLink {
 export interface StructuredThreatBrief {
   headline: string;
   sectorLabel: string;
+  categoryLabel: string;
+  categoryTone: 'rose' | 'amber' | 'sky' | 'emerald' | 'slate';
+  sourceLabel: string;
   wat: string;
   wanneer: {
     gemeld: string;
     aanvalDatum?: string;
+    context?: string;
     status: string;
   };
   wie: {
+    slachtofferLabel: string;
     slachtoffer: string;
     locatie: string;
+    actorLabel: string;
     actor: string;
     herkomst: string;
+    ketenOfInstanties?: string;
   };
+  impact: string;
+  solutionHeading: string;
   oplossing: string[];
   links: ThreatBriefLink[];
   iocsSummary: Array<{ label: string; value: string }>;
@@ -46,13 +55,61 @@ export function formatDutchSectorLabel(sector?: VitalSectorNL | string): string 
   return SECTOR_LABELS[sector as VitalSectorNL] || String(sector).replace(/_/g, ' ');
 }
 
+function decodeHtmlEntities(input: string): string {
+  return (input || '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;|&#x27;/gi, "'")
+    .replace(/&#(\d+);/g, (_, num) => {
+      const code = Number(num);
+      return Number.isFinite(code) && code > 0 && code < 0x110000 ? String.fromCharCode(code) : '';
+    })
+    .replace(/\u00ad/g, '');
+}
+
+function stripHtmlAndEntities(text: string): string {
+  let out = decodeHtmlEntities(text || '');
+  // Run a second pass if tags were HTML-escaped (e.g. &lt;a href=...&gt;)
+  out = out
+    .replace(/<br\s*\/?>/gi, ' ')
+    .replace(/<\/(?:p|div|li|tr)>/gi, ' ')
+    .replace(/<font[^>]*>([^<]*)<\/font>/gi, ' $1 ')
+    .replace(/<a\b[^>]*>([\s\S]*?)<\/a>/gi, ' $1 ')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/<a\b[^>]*$/gi, '')
+    .replace(/https?:\/\/news\.google\.com\/rss\/articles\/\S+/gi, '');
+  return decodeHtmlEntities(out)
+    .replace(/\s+([.,;:!?])/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function extractPublisherFromRaw(rawTitle: string, rawDesc: string): string | null {
+  const fontMatch = decodeHtmlEntities(rawDesc || '').match(/<font[^>]*>([^<]{2,40})<\/font>/i);
+  if (fontMatch && fontMatch[1]) {
+    return fontMatch[1].trim();
+  }
+  const cleanTitle = stripHtmlAndEntities(rawTitle || '');
+  const suffixMatch = cleanTitle.match(/\s[-–|]\s(De Telegraaf|Computable\.nl|Computable|NOS|NU\.nl|RTL Nieuws|AD\.nl|de Volkskrant|NRC|FD\.nl|Tweakers|Security\.NL|VRT NWS|De Standaard|HLN|De Tijd|BleepingComputer|The Register|Reuters|BNR)\s*$/i);
+  if (suffixMatch && suffixMatch[1]) {
+    return suffixMatch[1].trim();
+  }
+  return null;
+}
+
 function cleanBoilerplate(text: string): string {
-  return (text || '')
+  return stripHtmlAndEntities(text || '')
     .replace(/\s*—\s*\[Automatisch ingelezen uit[^\]]*\]\.?/gi, '')
     .replace(/\s*\[Automatisch ingelezen uit[^\]]*\]\.?/gi, '')
     .replace(/\s*\[Gescrapete primaire bronnen:[^\]]*\]\.?/gi, '')
+    .replace(/\s*Gedetecteerde NL-domeinen in rapport:[^.]+\.?/gi, '')
     .replace(/\s*\(vermoedelijke aanvalsdatum:\s*\d{4}-\d{2}-\d{2}\)/gi, '')
     .replace(/^(Actuele melding rechtstreeks ingelezen uit [^:]+:\s*)/i, '')
+    .replace(/^(Internationale beveiligingsbronnen melden een datalek of hackincident bij [^.]+\.\s*)/i, '')
+    .replace(/\s+([.,;:!?])/g, '$1')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -67,29 +124,185 @@ function getDomainFromUrl(rawUrl: string): string {
 
 function buildReadableSourceLabel(url: string, fallbackName?: string): string {
   const domain = getDomainFromUrl(url).toLowerCase();
-  if (domain.includes('ransomware.live')) return 'Ransomware.live Darkweb Dossier';
-  if (domain.includes('nctv.nl') && url.includes('/documenten/')) return 'NCTV DTN Rapport December 2026 (PDF)';
+  if (domain.includes('ransomware.live')) return 'Ransomware.live dossier';
+  if (domain.includes('nctv.nl') && url.includes('/documenten/')) return 'NCTV DTN Rapport december 2026 (PDF)';
   if (domain.includes('nctv.nl') && url.includes('/onderwerpen/d/dtn')) return 'NCTV Actueel Dreigingsniveau (DTN)';
-  if (domain.includes('nctv.nl')) return 'Officieel NCTV Nieuwsbericht (nctv.nl)';
-  if (domain.includes('rijksoverheid.nl')) return 'Rijksoverheid Publicatie';
-  if (domain.includes('ncsc.nl')) return 'Officieel NCSC-NL Beveiligingsadvies';
-  if (domain.includes('security.nl')) return 'Security.NL Bericht & Bronnen';
-  if (domain.includes('computable.nl')) return 'Computable.nl Security Artikel';
+  if (domain.includes('nctv.nl')) return 'NCTV nieuwsbericht';
+  if (domain.includes('rijksoverheid.nl')) return 'Rijksoverheid publicatie';
+  if (domain.includes('ncsc.nl')) return 'NCSC-NL beveiligingsadvies';
+  if (domain.includes('security.nl')) return 'Security.NL';
+  if (domain.includes('computable.nl')) return 'Computable.nl';
   if (domain.includes('divd.nl')) return 'DIVD CSIRT Advisory';
-  if (domain.includes('nos.nl')) return 'NOS Nieuwsbericht';
+  if (domain.includes('nos.nl')) return 'NOS Nieuws';
+  if (domain.includes('vrt.be')) return 'VRT NWS';
+  if (domain.includes('telegraaf.nl')) return 'De Telegraaf';
+  if (domain.includes('nu.nl')) return 'NU.nl';
+  if (domain.includes('rtl.nl')) return 'RTL Nieuws';
   if (domain.includes('infostealers.com') || domain.includes('hudsonrock.com')) {
-    return 'Hudson Rock / InfoStealers Rapport';
+    return 'Hudson Rock / InfoStealers';
   }
-  if (domain.includes('darkwebinformer.com')) return '@DarkWebInformer Melding';
-  if (domain.includes('cert.europa.eu')) return 'CERT-EU Security Advisory';
-  if (domain.includes('theregister.com')) return 'The Register Security';
-  if (domain.includes('krebsonsecurity.com')) return 'KrebsOnSecurity Analyse';
-  if (domain.includes('bleepingcomputer.com')) return 'BleepingComputer Dossier';
-  if (domain.includes('cisa.gov')) return 'CISA KEV Zero-Day Catalogus';
-  if (domain.includes('tweakers.net')) return 'Tweakers Nieuwsbericht';
-  if (domain.includes('bedreigingsmonitor.nl')) return 'Live Dossier op Bedreigingsmonitor.nl';
+  if (domain.includes('darkwebinformer.com')) return '@DarkWebInformer';
+  if (domain.includes('cert.europa.eu')) return 'CERT-EU Advisory';
+  if (domain.includes('theregister.com')) return 'The Register';
+  if (domain.includes('krebsonsecurity.com')) return 'KrebsOnSecurity';
+  if (domain.includes('bleepingcomputer.com')) return 'BleepingComputer';
+  if (domain.includes('cisa.gov')) return 'CISA KEV Catalogus';
+  if (domain.includes('tweakers.net')) return 'Tweakers';
+  if (domain.includes('bedreigingsmonitor.nl')) return 'Bedreigingsmonitor.nl';
+  if (domain.includes('news.google.com') && fallbackName) {
+    return fallbackName;
+  }
+  if (domain.includes('news.google.com')) return 'Nieuwsbericht (Google News)';
   if (fallbackName && fallbackName.length <= 45) return `${fallbackName} (${domain})`;
   return `Bronrapport (${domain})`;
+}
+
+type BriefCategory =
+  | 'NCTV_DTN'
+  | 'STRAFZAAK'
+  | 'TREND'
+  | 'RANSOMWARE_CLAIM'
+  | 'DATALEK'
+  | 'STORING_AANVAL'
+  | 'INFOSTEALER'
+  | 'KWETSBAARHEID'
+  | 'ALGEMEEN';
+
+function classifyBriefCategory(threat: ThreatItem, headline: string, cleanedDesc: string): {
+  kind: BriefCategory;
+  label: string;
+  tone: 'rose' | 'amber' | 'sky' | 'emerald' | 'slate';
+} {
+  const combined = `${headline} ${cleanedDesc} ${threat.attackVector || ''}`.toLowerCase();
+
+  if (
+    combined.includes('dreigingsbeeld terrorisme') ||
+    combined.includes('geweldsintenties') ||
+    combined.includes('terrorism as a service') ||
+    (combined.includes('jihadisme') && combined.includes('nctv'))
+  ) {
+    return { kind: 'NCTV_DTN', label: 'Landelijk Dreigingsbeeld', tone: 'rose' };
+  }
+
+  if (
+    combined.includes('moordopdracht') ||
+    combined.includes('rechtbank') ||
+    combined.includes('openbaar ministerie') ||
+    combined.includes('strafzaak') ||
+    combined.includes('aangehouden') && combined.includes('verdachte') ||
+    combined.includes('veroordeeld') ||
+    combined.includes('gevangenisstraf')
+  ) {
+    return { kind: 'STRAFZAAK', label: 'Strafzaak & Cybercrime', tone: 'sky' };
+  }
+
+  if (
+    combined.includes('paradox') ||
+    combined.includes('minder losgeld') ||
+    combined.includes('meer slachtoffers') ||
+    combined.includes('trendrapport') ||
+    combined.includes('column') ||
+    combined.includes('opinie')
+  ) {
+    return { kind: 'TREND', label: 'Achtergrond & Trend', tone: 'slate' };
+  }
+
+  if (
+    (threat.proofSampleUrl || '').toLowerCase().includes('ransomware.live') ||
+    combined.includes('claimt nederlands slachtoffer') ||
+    combined.includes('has just published a new victim') ||
+    combined.includes('data extortion') ||
+    (combined.includes('ransomware') && (combined.includes('claimt') || combined.includes('leaked') || combined.includes('publicatie')))
+  ) {
+    return { kind: 'RANSOMWARE_CLAIM', label: 'Ransomwareclaim', tone: 'rose' };
+  }
+
+  if (
+    combined.includes('infostealer') ||
+    combined.includes('hudson rock') ||
+    combined.includes('nemesiis') ||
+    combined.includes('stolen credentials')
+  ) {
+    return { kind: 'INFOSTEALER', label: 'Infostealer / Accounts', tone: 'amber' };
+  }
+
+  if (
+    combined.includes('datalek') ||
+    combined.includes('data breach') ||
+    combined.includes('gegevens') && (combined.includes('gestolen') || combined.includes('stelen') || combined.includes('buitgemaakt') || combined.includes('gelekt')) ||
+    combined.includes('hubspot') ||
+    combined.includes('patiëntengegevens')
+  ) {
+    return { kind: 'DATALEK', label: 'Datalek & Diefstal', tone: 'rose' };
+  }
+
+  if (
+    combined.includes('uit de lucht') ||
+    combined.includes('offline') ||
+    combined.includes('ddos') ||
+    combined.includes('cadeaukaarten') ||
+    combined.includes('storing') ||
+    (combined.includes('cyberaanval') && (combined.includes('bank') || combined.includes('website') || combined.includes('systeem')))
+  ) {
+    return { kind: 'STORING_AANVAL', label: 'Cyberaanval & Verstoring', tone: 'amber' };
+  }
+
+  if (
+    (threat.iocs?.cves && threat.iocs.cves.length > 0) ||
+    combined.includes('cve-20') ||
+    combined.includes('zero-day') ||
+    combined.includes('0-day') ||
+    combined.includes('kwetsbaarheid') ||
+    combined.includes('beveiligingsupdate') ||
+    combined.includes('hotfix') ||
+    combined.includes('vulnerability') ||
+    combined.includes('ncsc-20')
+  ) {
+    return { kind: 'KWETSBAARHEID', label: 'Kwetsbaarheid & Patch', tone: 'amber' };
+  }
+
+  return { kind: 'ALGEMEEN', label: 'Actuele Cybermelding', tone: 'slate' };
+}
+
+function translateEnglishCompanyFactsToNl(text: string): string | null {
+  const lower = text.toLowerCase();
+  const hqMatch = text.match(/headquartered in\s+([A-Za-z][A-Za-z\s'-]{2,30}?)(?:[.,]|$)/i);
+  const foundedMatch = text.match(/founded in\s+(\d{4})/i);
+  const employeesMatch = text.match(/employs\s+~?([\d.,]+)\s+(?:people|employees|staff)/i);
+  const vesselsMatch = text.match(/fleet of\s+~?([\d.,]+)\s+vessels\s+in\s+(\d+)\s+countries/i);
+  const activitiesMatch = text.match(/activities:\s*([^.]+?)(?:\.\.\.|[.]|$)/i);
+
+  const isCompanyProfile =
+    lower.includes('headquartered in') ||
+    lower.includes('global leader in') ||
+    lower.includes('founded in') ||
+    lower.includes('operates a fleet');
+
+  if (!isCompanyProfile) return null;
+
+  const bits: string[] = [];
+  if (lower.includes('dredging') || lower.includes('marine services')) {
+    bits.push('het Nederlandse maritieme en baggerbedrijf');
+  }
+  if (hqMatch) {
+    bits.push(`gevestigd in ${hqMatch[1].trim()}`);
+  }
+  if (foundedMatch) {
+    bits.push(`opgericht in ${foundedMatch[1]}`);
+  }
+  if (employeesMatch) {
+    bits.push(`met circa ${employeesMatch[1].replace(/,/g, '.')} medewerkers`);
+  }
+  if (bits.length === 0) return null;
+  let sentence = `Het gaat om ${bits.join(', ')}`;
+  if (vesselsMatch) {
+    sentence += ` en een vloot van ongeveer ${vesselsMatch[1].replace(/,/g, '.')} schepen in ${vesselsMatch[2]} landen`;
+  }
+  sentence = `${sentence}.`;
+  if (activitiesMatch && lower.includes('dredging')) {
+    sentence += ' De activiteiten omvatten onder meer baggerwerk, havenbouw en landaanwinning.';
+  }
+  return sentence;
 }
 
 function extractEnglishRansomwareFactsNl(rawDesc: string, victim: string, actor: string): string | null {
@@ -151,149 +364,302 @@ function extractEnglishRansomwareFactsNl(rawDesc: string, victim: string, actor:
   return parts.join(' ');
 }
 
-function summarizeEnglishSecurityArticleNl(rawDesc: string, headline: string, threat: ThreatItem): string | null {
-  const dutchSignals = /\b(het|een|van|voor|door|bij|zijn|worden|heeft|hebben|op|met|naar|uit|over|datalek|kwetsbaarheid|verholpen|aanval|storing)\b/i;
+function summarizeEnglishSecurityArticleNl(
+  rawDesc: string,
+  headline: string,
+  threat: ThreatItem,
+  originPartner?: string
+): string | null {
+  const dutchSignals = /\b(het|een|van|voor|door|bij|zijn|worden|heeft|hebben|op|met|naar|uit|over|datalek|kwetsbaarheid|verholpen|aanval|storing|criminelen|rechtbank|cadeaukaarten|losgeld)\b/i;
   if (dutchSignals.test(rawDesc)) {
     return null; // Tekst is al Nederlands
   }
 
   const lower = `${headline} ${rawDesc}`.toLowerCase();
   const cves = threat.iocs?.cves && threat.iocs.cves.length > 0 ? threat.iocs.cves.join(', ') : '';
+  const cleanVictim = stripHtmlAndEntities(threat.targetVictim || '')
+    .replace(/\s*\(Nederlands Slachtoffer[^)]*\)/gi, '')
+    .replace(/\s*\(Nederland\s*—[^)]*\)/gi, '')
+    .replace(/\s*\(Origin:\s*[^)]+\)/gi, '')
+    .trim() || 'de genoemde organisatie';
+  const cleanActor = stripHtmlAndEntities(threat.threatActor || '')
+    .replace(/\s*Ransomware Group/i, '')
+    .trim();
+
+  if (lower.includes('ransomware') || (threat.proofSampleUrl || '').includes('ransomware.live') || lower.includes('global leader in')) {
+    const companyNl = translateEnglishCompanyFactsToNl(rawDesc);
+    const viaClause = originPartner ? ` Volgens de vermelding loopt de mogelijke herkomst via ketenpartner ${originPartner}.` : '';
+    const actorPart = cleanActor && !cleanActor.toLowerCase().includes('actueel onderzoek') ? `Ransomwaregroep ${cleanActor}` : 'Een ransomwaregroep';
+    const victimWithPeriod = /[.!?]$/.test(cleanVictim) ? cleanVictim : `${cleanVictim}.`;
+    return `${actorPart} claimt op het darkweb gegevens te hebben buitgemaakt bij ${victimWithPeriod}${viaClause}${companyNl ? ` ${companyNl}` : ''} Let op: deze darkwebclaim is nog niet onafhankelijk bevestigd door het bedrijf zelf.`;
+  }
 
   if (lower.includes('nemesiis') || lower.includes('infostealer')) {
-    return `Dreigingsonderzoek van Hudson Rock wijst op actieve inzet van infostealer-malware en gestolen inloggegevens (${threat.targetVictim}). ${
-      rawDesc.length > 40 ? `Kernbevinding: ${rawDesc.slice(0, 260).trim()}${rawDesc.length > 260 ? '...' : ''}` : ''
-    }`;
+    return `Dreigingsonderzoek van Hudson Rock wijst op actieve inzet van infostealer-malware en gestolen inloggegevens gericht op ${cleanVictim}. Daarbij worden vaak actieve sessiecookies en opgeslagen wachtwoorden buitgemaakt, waarmee tweefactorauthenticatie (MFA) kan worden omzeild.`;
   }
 
   if (lower.includes('flaw') || lower.includes('vulnerability') || lower.includes('zero-day') || cves) {
-    return `Er is een ernstige kwetsbaarheid${cves ? ` (${cves})` : ''} gemeld die actief wordt misbruikt of direct gepatcht moet worden. ${
-      rawDesc.slice(0, 250).trim()
-    }${rawDesc.length > 250 ? '...' : ''}`;
+    return `Internationale beveiligingsbronnen melden een ernstige kwetsbaarheid${cves ? ` (${cves})` : ''} die actief kan worden misbruikt of zo snel mogelijk gepatcht moet worden. Organisaties die de betrokken software gebruiken, wordt aangeraden direct updates en logs te controleren.`;
   }
 
   if (lower.includes('breach') || lower.includes('leak') || lower.includes('hackers')) {
-    return `Internationale beveiligingsbronnen melden een datalek of hackincident bij ${threat.targetVictim}. ${
-      rawDesc.slice(0, 250).trim()
-    }${rawDesc.length > 250 ? '...' : ''}`;
+    return `Internationale beveiligingsbronnen melden een datalek of hackincident bij ${cleanVictim}. Onderzocht wordt welke gegevens precies zijn getroffen en of de claim onafhankelijk is bevestigd.`;
   }
 
   return null;
 }
 
-function shortenToCrispReport(text: string, maxChars = 420): string {
+function shortenToCrispReport(text: string, maxChars = 640): string {
   const cleaned = cleanBoilerplate(text);
   if (cleaned.length <= maxChars) return cleaned;
   const sliced = cleaned.slice(0, maxChars);
-  const lastPeriod = sliced.lastIndexOf('.');
-  if (lastPeriod > maxChars * 0.55) {
-    return sliced.slice(0, lastPeriod + 1);
+  // Prefer a real sentence break (ignore single-letter initials like "S." or "B.V.")
+  const sentenceBreaks = [...sliced.matchAll(/[.!?](?=\s+[A-Z0-9"“‘])/g)];
+  for (let i = sentenceBreaks.length - 1; i >= 0; i--) {
+    const idx = sentenceBreaks[i].index ?? -1;
+    if (idx < maxChars * 0.45) break;
+    const before = sliced.slice(Math.max(0, idx - 4), idx + 1);
+    if (/(?:\s[A-Z]\.|B\.V\.|N\.V\.|o\.a\.|ca\.|dhr\.|mevr\.)$/i.test(before)) continue;
+    return sliced.slice(0, idx + 1).trim();
   }
   return `${sliced.trim()}...`;
 }
 
-function buildActionableSolutions(threat: ThreatItem, combinedLower: string): string[] {
+function buildActionableSolutionsByCategory(
+  kind: BriefCategory,
+  threat: ThreatItem,
+  combinedLower: string
+): { heading: string; impact: string; steps: string[] } {
   const cves = threat.iocs?.cves?.length ? threat.iocs.cves.join(', ') : '';
 
-  if (
-    combinedLower.includes('infostealer') ||
-    combinedLower.includes('hudson rock') ||
-    combinedLower.includes('nemesiis') ||
-    combinedLower.includes('stolen credentials')
-  ) {
-    return [
-      'Trek per direct alle actieve sessiecookies, OAuth-tokens en VPN/OWA-sessies van getroffen accounts in.',
-      'Laat wachtwoorden pas wijzigen nadat het besmette eindapparaat volledig is geschoond of opnieuw is geïnstalleerd.',
-      'Activeer phishing-resistente MFA (FIDO2/hardware token) en controleer domeinen op extra stealer-infecties.',
-    ];
+  if (kind === 'NCTV_DTN') {
+    return {
+      heading: 'Wat kunt u doen & aandachtspunten',
+      impact:
+        'Het landelijke dreigingsniveau blijft hoog: naast jihadistische dreiging groeit de zorg om snelle online radicalisering onder jongeren en uitbestede aanslagen (Terrorism as a Service).',
+      steps: [
+        'Wees alert op signalen van online radicalisering (geweldsverheerlijking, gesloten chat- of gaminggroepen) en schakel tijdig gemeente, school of veiligheidshuis in.',
+        'Houd rekening met verhoogde waakzaamheid rond kwetsbare locaties, evenementen en maatschappelijke of religieuze instellingen.',
+        'Meld verdachte voorbereidingen, online dreigementen of ronseling direct bij de Politie (0900-8844 / 112 bij spoed) of Meld Misdaad Anoniem (0800-7000).',
+      ],
+    };
   }
 
-  if (
-    combinedLower.includes('kwetsbaarheid') ||
-    combinedLower.includes('verholpen') ||
-    combinedLower.includes('cve-') ||
-    combinedLower.includes('zero-day') ||
-    combinedLower.includes('0-day') ||
-    combinedLower.includes('ncsc-20') ||
-    combinedLower.includes('patch') ||
-    combinedLower.includes('flaw')
-  ) {
-    return [
-      `Installeer direct de uitgebrachte beveiligingsupdate of hotfix${cves ? ` voor ${cves}` : ''} conform het NCSC-NL advies.`,
-      'Controleer logs van internet-facing VPN-, firewall- en webservers op onbekende logins, webshells of misbruik-IoC’s.',
-      'Scherm beheerinterfaces (admin/management) af tot vertrouwde IP-ranges met verplichte MFA.',
-    ];
+  if (kind === 'STRAFZAAK') {
+    return {
+      heading: 'Context & waarom dit belangrijk is',
+      impact:
+        'Deze strafzaak onderstreept dat georganiseerde cybercrime steeds vaker overgaat in fysieke intimidatie en geweld tegen onderzoekers en verdedigers.',
+      steps: [
+        'Geen directe software-update vereist: dit is een rechtszaak- en opsporingsbericht, geen nieuwe technische kwetsbaarheid.',
+        'Beveiligingsteams en onderzoekers doen er verstandig aan om persoonlijke gegevens (OSINT-blootstelling) en fysieke/online beveiliging periodiek te controleren.',
+        'Volg uitspraken van het Openbaar Ministerie en Politie voor nieuwe inzichten over de werkwijze van groepen zoals ShinyHunters.',
+      ],
+    };
   }
 
-  if (
-    combinedLower.includes('hubspot') ||
-    combinedLower.includes('crm') ||
-    combinedLower.includes('datalek') ||
-    combinedLower.includes('data breach') ||
-    combinedLower.includes('data extortion') ||
-    combinedLower.includes('leaked') ||
-    combinedLower.includes('klanten') ||
-    combinedLower.includes('persoonsgegevens') ||
-    combinedLower.includes('patiënt') ||
-    threat.id.includes('rwnl')
-  ) {
-    return [
-      'Roteer direct wachtwoorden, API-sleutels en CRM-/portaaltoegang voor beheerders en controleer auditlogs op ongeautoriseerde exports.',
-      'Waarschuw betrokken gebruikers, klanten en medewerkers actief voor gerichte spear-phishing, smishing en telefoonfraude met gelekte gegevens.',
-      'Meld het incident (indien nog niet verricht) binnen 72 uur bij de Autoriteit Persoonsgegevens en monitor op verdere verspreiding.',
-    ];
+  if (kind === 'TREND') {
+    return {
+      heading: 'Wat u hiervan kunt leren',
+      impact:
+        'Het dalende aantal losgeldbetalingen laat zien dat betere back-ups en snellere detectie steeds vaker voorkomen dat bedrijven hoeven te betalen.',
+      steps: [
+        'Controleer of uw belangrijkste back-ups offline of onveranderlijk (immutable) zijn opgeslagen en test daadwerkelijk het herstelproces.',
+        'Zorg dat een incidentplan klaarstaat voor communicatie, juridische meldingen (AVG/NIS2) en snelle isolatie van besmette systemen.',
+        'Blijf alert op datadiefstal zonder versleuteling (afpersing met publicatie van gestolen documenten blijft toenemen).',
+      ],
+    };
   }
 
-  if (
-    combinedLower.includes('ddos') ||
-    combinedLower.includes('storing') ||
-    combinedLower.includes('offline') ||
-    combinedLower.includes('cyberaanval') ||
-    combinedLower.includes('ransomware') ||
-    combinedLower.includes('takedown')
-  ) {
-    return [
-      'Isoleer getroffen servers/segmenten direct van het netwerk en schakel over op geteste, onveranderlijke (offline) back-ups.',
-      'Blokkeer kwaadaardige IP-ranges/hashes uit dit dossier op firewall/EDR en monitor domeincontrollers op laterale beweging.',
-      'Schakel bij vitale processen direct met NCSC-NL / Sector-CERT en Team Cybercrime (Politie) voor forensische opvolging.',
-    ];
+  if (kind === 'RANSOMWARE_CLAIM') {
+    return {
+      heading: 'Advies bij deze ransomwareclaim',
+      impact:
+        'Ook als een darkwebclaim nog niet bevestigd is, kan een lek bij een organisatie of toeleverancier risico geven op vervolgaanvallen, afpersing en gerichte phishing.',
+      steps: [
+        'Organisaties in dezelfde sector of keten: controleer leverancierskoppelingen, gedeelde VPN-/portaaltoegang en accounts op afwijkend gebruik.',
+        'Zorg dat back-ups geïsoleerd en getest zijn en blokkeer eventueel bekende aanvalsindicatoren (IoC’s) op firewall en EDR.',
+        'Wees voorzichtig met onverwachte facturen, contractverzoeken of e-mails uit naam van de genoemde organisatie tot er officiële duidelijkheid is.',
+      ],
+    };
   }
 
-  if (
-    combinedLower.includes('dreigingsbeeld terrorisme') ||
-    combinedLower.includes('geweldsintenties') ||
-    combinedLower.includes('terrorism as a service') ||
-    combinedLower.includes('jihadisme') ||
-    combinedLower.includes('nihilistisch')
-  ) {
-    return [
-      'Signaleer vroege radicalisering (online afstomping, geweldsverheerlijking, gesloten chat/gaming-groepen) en schakel tijdig gemeente, school of wijkagent/veiligheidshuis in.',
-      'Verhoog fysieke en digitale waakzaamheid rond kwetsbare locaties, evenementen en religieuze of maatschappelijke instellingen (o.a. risico op Terrorism as a Service via uitbestede uitvoerders).',
-      'Meld verdachte voorbereidingen, online dreigementen of ronseling direct bij de Politie (0900-8844 / 112 bij spoed), Meld Misdaad Anoniem (0800-7000) of het Team AIVD/NCTV.',
-    ];
+  if (kind === 'INFOSTEALER') {
+    return {
+      heading: 'Directe maatregelen tegen accountdiefstal',
+      impact:
+        'Infostealers stelen wachtwoorden én actieve sessiecookies uit browsers, waardoor aanvallers soms zonder wachtwoord of MFA kunnen inloggen.',
+      steps: [
+        'Trek per direct alle actieve sessiecookies, OAuth-tokens en VPN-/e-mailsessies van getroffen accounts in.',
+        'Wijzig wachtwoorden pas nadat het besmette apparaat volledig is geschoond of opnieuw is geïnstalleerd.',
+        'Activeer phishing-resistente MFA (FIDO2/passkeys) en controleer bedrijfsdomeinen op andere besmette apparaten.',
+      ],
+    };
   }
 
-  return [
-    'Verifieer of eigen systemen, ketenpartners of domeinen binnen de beschreven aanvalsvector vallen en schakel MFA in.',
-    'Monitor authenticatie- en netwerklogs extra scherp op afwijkende sessies, downloads en onbekende inloglocaties.',
-    'Raadpleeg het gekoppelde brondossier en deel relevante IoC’s met het interne SOC of NCSC-NL.',
-  ];
+  if (kind === 'DATALEK') {
+    const isBelgian = combinedLower.includes('belg') || combinedLower.includes('fod financi');
+    return {
+      heading: 'Wat kunt u doen bij dit datalek?',
+      impact: isBelgian
+        ? 'Gestolen namen, postcodes en rijksregisternummers maken het voor criminelen veel makkelijker om geloofwaardige phishingberichten namens de belastingdienst te versturen.'
+        : 'Gelekte klant- en persoonsgegevens worden vaak gebruikt voor gerichte phishing, smishing of telefoonfraude (spoofing).',
+      steps: [
+        isBelgian
+          ? 'Mensen met een Belgische relatie of aangifte: wees extra alert op e-mails, sms’jes of telefoontjes uit naam van FOD Financiën en klik nooit op betaal- of inloglinks.'
+          : 'Waarschuw betrokken klanten en medewerkers actief voor gerichte spear-phishing, nep-facturen en spoofing-telefoontjes.',
+        'Roteer wachtwoorden en API-sleutels van betrokken portalen en controleer auditlogs op ongeautoriseerde exports.',
+        'Meld een datalek met persoonsgegevens binnen 72 uur bij de bevoegde privacytoezichthouder (in NL: Autoriteit Persoonsgegevens; in BE: Gegevensbeschermingsautoriteit).',
+      ],
+    };
+  }
+
+  if (kind === 'STORING_AANVAL') {
+    const isGiftcard = combinedLower.includes('cadeaukaart') || combinedLower.includes('intersolve');
+    const isBank = combinedLower.includes('bank') || combinedLower.includes('argenta');
+    if (isGiftcard) {
+      return {
+        heading: 'Wat betekent dit voor gebruikers & winkels?',
+        impact:
+          'De uitval raakt een groot deel van de Nederlandse cadeaukaartmarkt juist in de drukke decembermaand, wat zowel consumenten als winkeliers treft.',
+        steps: [
+          'Houd rekening met vertragingen tot na de jaarwisseling en volg uitsluitend officiële statusupdates van Intersolve of de betreffende winkel.',
+          'Wees extra alert op phishingberichten of nep-websites die beloven dat u uw cadeaukaart “nu direct” kunt omzetten of activeren.',
+          'Bewaar aankoopbewijzen en kaartnummers veilig; deel deze nooit via e-mail of onbekende formulieren.',
+        ],
+      };
+    }
+    if (isBank) {
+      return {
+        heading: 'Wat kunnen klanten het beste doen?',
+        impact:
+          'Hoewel de publieke website tijdelijk offline is gehaald om de systemen te beschermen, blijven tegoeden en spaargeld volgens de bank veilig bereikbaar.',
+        steps: [
+          'Gebruik uitsluitend de officiële bank-app of typ het webadres zelf in — klik nooit op links in onverwachte berichten over “storingen” of “opnieuw inloggen”.',
+          'Reageer niet op telefoontjes of sms’jes waarin zogenaamde bankmedewerkers om uw pincode, bevestigingscode of overboeking vragen.',
+          'Controleer de officiële statuspagina of kanalen van de bank voor hersteltijden.',
+        ],
+      };
+    }
+    return {
+      heading: 'Advies & beperking van schade',
+      impact:
+        'Een cyberaanval of verstoring kan dienstverlening langere tijd hinderen en wordt door criminelen vaak benut voor nepberichten.',
+      steps: [
+        'Isoleer getroffen systemen tijdelijk van het netwerk en schakel over op geteste, offline back-ups.',
+        'Gebruik alleen officiële communicatiekanalen en wees alert op phishing die inspeelt op de storing.',
+        'Schakel bij vitale diensten met NCSC-NL of de eigen Sector-CERT voor ondersteuning en opvolging.',
+      ],
+    };
+  }
+
+  if (kind === 'KWETSBAARHEID') {
+    return {
+      heading: 'Directe beveiligingsmaatregelen',
+      impact:
+        `Een bevestigde kwetsbaarheid${cves ? ` (${cves})` : ''} vormt een direct risico wanneer kwetsbare systemen vanaf het internet bereikbaar zijn.`,
+      steps: [
+        `Installeer zo snel mogelijk de officiële beveiligingsupdate of hotfix${cves ? ` voor ${cves}` : ''} volgens het advies van de leverancier of NCSC-NL.`,
+        'Controleer logs van internet-facing VPN-, firewall- en webservers op onbekende logins, webshells of verdachte commando’s.',
+        'Scherm beheerinterfaces af tot vertrouwde IP-adressen en verplicht MFA voor beheerders.',
+      ],
+    };
+  }
+
+  return {
+    heading: 'Wat kunt u doen?',
+    impact:
+      'Een actuele beveiligingsmelding die aanleiding geeft om eigen systemen, toegangen en alertheid van medewerkers te controleren.',
+    steps: [
+      'Controleer of eigen systemen, leveranciers of domeinen overeenkomen met het beschreven risico.',
+      'Houd authenticatie- en netwerklogs in de gaten op onbekende inloglocaties of grote downloads.',
+      'Raadpleeg het gekoppelde brondossier voor de laatste stand van zaken en officiële updates.',
+    ],
+  };
 }
 
 export function buildStructuredThreatBrief(threat: ThreatItem): StructuredThreatBrief {
-  const headline = (threat.title || '')
+  const rawTitle = threat.title || '';
+  const rawDesc = threat.description || '';
+
+  const extractedPublisher = extractPublisherFromRaw(rawTitle, rawDesc);
+
+  // Extract optional "(Origin: ...)" chain partner from ransomware.live titles
+  const originPartnerMatch = stripHtmlAndEntities(rawTitle).match(/\(Origin:\s*([^)]+)\)/i);
+  const originPartner = originPartnerMatch ? originPartnerMatch[1].trim() : undefined;
+
+  let headline = stripHtmlAndEntities(rawTitle)
     .replace(/^\[(?:LIVE|NCSC-NL|CISA KEV|AIVD|MIVD|DATALEKT\.NL)[^\]]*\]\s*/i, '')
+    .replace(/\s*\(Origin:\s*[^)]+\)\s*/gi, ' ')
+    .replace(/\s[-–|]\s(De Telegraaf|Computable\.nl|Computable|NOS|NU\.nl|RTL Nieuws|AD\.nl|de Volkskrant|NRC|FD\.nl|Tweakers|Security\.NL|VRT NWS|De Standaard|HLN|De Tijd|BleepingComputer|The Register|Reuters|BNR)\s*$/i, '')
+    .replace(/\s+/g, ' ')
     .trim();
 
-  const rawDesc = threat.description || '';
+  // Make ransomware.live headline read naturally in Dutch
+  const rwTitleMatch = headline.match(/^([A-Za-z0-9_.-]+)\s+claimt\s+Nederlands\s+slachtoffer\s*:\s*(.+)$/i);
+  if (rwTitleMatch) {
+    headline = `Ransomwareclaim (${rwTitleMatch[1]}) tegen ${rwTitleMatch[2].trim()}`;
+  }
+
   const cleanedDesc = cleanBoilerplate(rawDesc);
+  const cat = classifyBriefCategory(threat, headline, cleanedDesc);
+  const combinedLower = `${headline} ${cleanedDesc} ${threat.attackVector || ''}`.toLowerCase();
+
+  // Determine clean source name
+  let sourceLabel = extractedPublisher || '';
+  if (!sourceLabel && threat.proofSampleUrl) {
+    sourceLabel = buildReadableSourceLabel(threat.proofSampleUrl);
+  }
+  if (!sourceLabel) {
+    sourceLabel = 'Bedreigingsmonitor.nl';
+  }
 
   const attackEstMatch = rawDesc.match(/vermoedelijke aanvalsdatum:\s*(\d{4}-\d{2}-\d{2})/i);
   const attackEst = attackEstMatch ? attackEstMatch[1] : undefined;
 
+  // Extract helpful timeline context when news is a follow-up on an earlier event
+  let timelineContext: string | undefined;
+  if (combinedLower.includes('in september') && (combinedLower.includes('aangehouden') || combinedLower.includes('opgepakt'))) {
+    timelineContext = 'De aanhouding vond plaats in september 2026; het OM maakte dit nu in de rechtbank bekend.';
+  } else if (combinedLower.includes('begin deze maand') && combinedLower.includes('gehackt')) {
+    timelineContext = 'De oorspronkelijke hack vond begin december 2026 plaats; dit is een nieuwe update over het herstel.';
+  } else if (cat.kind === 'RANSOMWARE_CLAIM') {
+    timelineContext = 'Datum waarop de claim op het darkweb/ransomware.live werd opgemerkt (claim nog onbevestigd).';
+  }
+
+  // Build crisp, slightly detailed Dutch summary ("Wat is er gebeurd")
   const rwSummaryNl = extractEnglishRansomwareFactsNl(rawDesc, threat.targetVictim, threat.threatActor);
-  const enArticleNl = !rwSummaryNl ? summarizeEnglishSecurityArticleNl(cleanedDesc, headline, threat) : null;
-  const wat = rwSummaryNl || enArticleNl || shortenToCrispReport(cleanedDesc || headline, 430);
+  const enArticleNl = !rwSummaryNl ? summarizeEnglishSecurityArticleNl(cleanedDesc, headline, threat, originPartner) : null;
+
+  let wat = rwSummaryNl || enArticleNl || '';
+  if (!wat) {
+    // Avoid Google News RSS repeating only the title + source name with no body
+    const descWithoutTitle = cleanedDesc
+      .replace(headline, '')
+      .replace(new RegExp(sourceLabel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), '')
+      .replace(/^[.,:;\-–\s]+/, '')
+      .trim();
+
+    if (descWithoutTitle.length < 35) {
+      if (cat.kind === 'TREND' && combinedLower.includes('ransomware')) {
+        wat = `${sourceLabel} analyseert een opvallende ontwikkeling in ransomware-aanvallen: het aantal slachtoffers blijft stijgen, terwijl steeds minder organisaties bereid of genoodzaakt zijn losgeld te betalen.`;
+      } else if (combinedLower.includes('bank') && combinedLower.includes('uit de lucht')) {
+        const bankMatch = headline.match(/bank\s+([A-Z][a-zA-Z0-9-]+)/i);
+        const bankName = bankMatch ? bankMatch[1] : 'de getroffen bank';
+        wat = `Bank ${bankName} heeft haar publieke website tijdelijk uit de lucht gehaald na een cyberaanval. Volgens het bericht blijven klanten wel toegang houden tot hun spaargeld.`;
+      } else {
+        wat = shortenToCrispReport(cleanedDesc || headline, 640);
+      }
+    } else {
+      wat = shortenToCrispReport(cleanedDesc, 640);
+    }
+  }
+
+  // Clean trailing broken quote or punctuation glitches
+  wat = wat.replace(/\s+"[^"]{0,4}$/, '').trim();
+  if (wat && !/[.!?…]$/.test(wat)) {
+    wat = `${wat}.`;
+  }
 
   const gemeld =
     threat.attackDate && threat.attackTime
@@ -302,20 +668,90 @@ export function buildStructuredThreatBrief(threat: ThreatItem): StructuredThreat
 
   const statusMap: Record<string, string> = {
     ACTIEF_LEK: 'Actief datalek / gepubliceerd',
-    IN_BEHANDELING_NCSC: 'In onderzoek / advies actief',
+    IN_BEHANDELING_NCSC: 'In onderzoek / actuele opvolging',
     IN_ONDERZOEK: 'Onderzoek loopt',
-    VERHOOGD_RISICO: 'Verhoogd risico — directe actie vereist',
+    VERHOOGD_RISICO: 'Verhoogd risico — extra alertheid vereist',
   };
-  const status =
+  let status =
     statusMap[threat.leakStatus || ''] ||
-    (threat.realtimeStatus === 'DATA_EXFILTRATIE_LIVE' ? 'Data-exfiltratie actief' : 'Actuele dreiging');
+    (threat.realtimeStatus === 'DATA_EXFILTRATIE_LIVE' ? 'Data-exfiltratie actief' : 'Actuele melding');
+  if (cat.kind === 'STRAFZAAK') status = 'Lopende strafzaak (OM / Rechtbank)';
+  if (cat.kind === 'TREND') status = 'Achtergrondanalyse / rapportage';
+  if (cat.kind === 'RANSOMWARE_CLAIM') status = 'Darkwebclaim (nog niet bevestigd)';
 
-  const cleanOrigin = (threat.originCountry || 'Onbekend')
+  // Accurate sector + victim + actor + chain/authorities attribution (fixes Rotterdam court & Belgian tax false positives!)
+  let sectorLabel = formatDutchSectorLabel(threat.targetSector);
+  let slachtofferLabel = 'Getroffen organisatie / doelwit';
+  let slachtoffer = stripHtmlAndEntities(threat.targetVictim || 'Nederlandse digitale infrastructuur')
+    .replace(/\s*\(Nederlands Slachtoffer[^)]*\)/gi, '')
+    .replace(/\s*\(Origin:\s*[^)]+\)/gi, '')
+    .replace(/\s*\(Nederland\s*—[^)]*\)/gi, '')
+    .trim();
+  let locatie = threat.targetLocation || 'Nederland';
+  let actorLabel = 'Dader / betrokken groep';
+  let actor = stripHtmlAndEntities(threat.threatActor || 'Nog niet bevestigd');
+  let herkomst = (threat.originCountry || 'Onbekend')
     .replace(/^Live Bron:\s*/i, 'Bron: ')
     .trim();
+  let ketenOfInstanties: string | undefined;
 
-  const combinedLower = `${headline} ${rawDesc} ${threat.attackVector || ''}`.toLowerCase();
-  const oplossing = buildActionableSolutions(threat, combinedLower);
+  if (actor.toLowerCase().includes('actueel onderzoek (ncsc-nl')) {
+    actor = 'Nog niet publiekelijk bevestigd';
+  }
+
+  if (combinedLower.includes('google-onderzoeker') || (combinedLower.includes('moordopdracht') && combinedLower.includes('shinyhunters'))) {
+    sectorLabel = 'Justitie & Cybercrime';
+    slachtofferLabel = 'Doelwit';
+    slachtoffer = 'Beveiligingsonderzoeker (tot december werkzaam bij Google)';
+    locatie = 'Rotterdam (rechtbank) / Internationaal';
+    actorLabel = 'Verdachte & groep';
+    actor = '24-jarige Nederlandse verdachte (Pepijn van der S., gelinkt aan ShinyHunters)';
+    herkomst = 'Nederland';
+    ketenOfInstanties = 'Openbaar Ministerie, Politie en rechtbank Rotterdam';
+  } else if (combinedLower.includes('belgische belastingdienst') || combinedLower.includes('fod financi')) {
+    sectorLabel = 'Overheid & Belastingen (BE)';
+    slachtofferLabel = 'Getroffen organisatie & burgers';
+    slachtoffer = 'FOD Financiën (Belgische belastingdienst) — ca. 600.000 mensen';
+    locatie = 'België (ook relevant voor NL-grensarbeiders)';
+    actorLabel = 'Dader / groep';
+    actor = 'Onbekende cybercriminelen';
+    herkomst = 'Onbekend';
+    ketenOfInstanties = 'Belgische autoriteiten / VRT NWS';
+  } else if (combinedLower.includes('intersolve')) {
+    sectorLabel = 'Financiële Sector & Betaalverkeer';
+    slachtofferLabel = 'Getroffen organisatie & gebruikers';
+    slachtoffer = 'Intersolve (systemen achter o.a. Bol-, HEMA- en VVV-cadeaukaarten)';
+    locatie = 'Nederland';
+    ketenOfInstanties = 'Consumenten en winkeliers die cadeaukaarten uitgeven of accepteren';
+  } else if (combinedLower.includes('argenta')) {
+    sectorLabel = 'Financiële Sector & Banken';
+    slachtofferLabel = 'Getroffen organisatie';
+    slachtoffer = 'Bank Argenta';
+    locatie = 'België / Benelux';
+  } else if (cat.kind === 'TREND') {
+    sectorLabel = 'Cybercrime & Trendanalyse';
+    slachtofferLabel = 'Onderwerp';
+    slachtoffer = 'Bedrijven en organisaties (wereldwijd en Nederland)';
+    actorLabel = 'Publicatie / bron';
+    actor = `${sourceLabel} (onderzoeksartikel)`;
+    herkomst = 'Nederland / Internationaal';
+  } else if (cat.kind === 'RANSOMWARE_CLAIM' && originPartner) {
+    if (combinedLower.includes('boskalis')) {
+      sectorLabel = 'Haven, Maritiem & Logistiek';
+      locatie = 'Papendrecht, Nederland';
+    }
+    slachtofferLabel = 'Genoemd doelwit';
+    actorLabel = 'Ransomwaregroep';
+    ketenOfInstanties = `Mogelijke herkomst via ketenpartner/dochter: ${originPartner}`;
+  } else if (cat.kind === 'NCTV_DTN') {
+    sectorLabel = 'Nationale Veiligheid (NCTV)';
+    slachtofferLabel = 'Betreft';
+    slachtoffer = 'Nederland (publieke veiligheid & maatschappelijke instellingen)';
+    actorLabel = 'Beoordelende dienst';
+    actor = 'NCTV (Nationaal Coördinator Terrorismebestrijding en Veiligheid)';
+  }
+
+  const solutionBundle = buildActionableSolutionsByCategory(cat.kind, threat, combinedLower);
 
   // Build non-vague, clickable links with descriptive labels
   const seenUrls = new Set<string>();
@@ -332,7 +768,7 @@ export function buildStructuredThreatBrief(threat: ThreatItem): StructuredThreat
   };
 
   if (threat.proofSampleUrl) {
-    pushLink(threat.proofSampleUrl);
+    pushLink(threat.proofSampleUrl, extractedPublisher || undefined);
   }
 
   if (Array.isArray(threat.verificationSources)) {
@@ -340,7 +776,7 @@ export function buildStructuredThreatBrief(threat: ThreatItem): StructuredThreat
       const matches = (src.evidenceSummary || '').match(/https?:\/\/[^\s)<>"]+/gi) || [];
       for (const m of matches) {
         if (links.length >= 4) break;
-        pushLink(m, src.sourceName);
+        pushLink(m, extractedPublisher || src.sourceName);
       }
     }
   }
@@ -363,20 +799,29 @@ export function buildStructuredThreatBrief(threat: ThreatItem): StructuredThreat
 
   return {
     headline,
-    sectorLabel: formatDutchSectorLabel(threat.targetSector),
+    sectorLabel,
+    categoryLabel: cat.label,
+    categoryTone: cat.tone,
+    sourceLabel,
     wat,
     wanneer: {
       gemeld,
       aanvalDatum: attackEst,
+      context: timelineContext,
       status,
     },
     wie: {
-      slachtoffer: threat.targetVictim || 'Nederlandse digitale infrastructuur',
-      locatie: threat.targetLocation || 'Nederland',
-      actor: threat.threatActor || 'Onbekende dreigingsactor',
-      herkomst: cleanOrigin,
+      slachtofferLabel,
+      slachtoffer,
+      locatie,
+      actorLabel,
+      actor,
+      herkomst,
+      ketenOfInstanties,
     },
-    oplossing,
+    impact: solutionBundle.impact,
+    solutionHeading: solutionBundle.heading,
+    oplossing: solutionBundle.steps,
     links,
     iocsSummary,
   };

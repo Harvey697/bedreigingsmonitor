@@ -8,6 +8,7 @@ import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
 import nodemailer from 'nodemailer';
 import { buildCleanCtiAnalysis } from './src/utils/threatReportBuilder.ts';
+import { buildDailyNewsletterDigest } from './src/utils/newsletterDigest.ts';
 
 dotenv.config();
 
@@ -1750,7 +1751,10 @@ app.get('/api/threats/live-sync', async (_req, res) => {
                 sector = 'VOEDSEL_EN_AGRO';
                 victim = 'Albert Heijn / Ahold Delhaize & Levensmiddelenketen NL';
                 location = 'Zaandam / Landelijk, Nederland';
-              } else if (lower.includes('rotterdam') || lower.includes('haven')) {
+              } else if (
+                (lower.includes('haven') || lower.includes('portbase') || lower.includes('maasvlakte')) ||
+                (lower.includes('rotterdam') && !lower.includes('rechtbank') && !lower.includes('openbaar ministerie') && !lower.includes('strafzaak'))
+              ) {
                 sector = 'HAVEN_EN_LOGISTIEK';
                 victim = 'Havenbedrijf Rotterdam & Maritieme Logistiek';
                 location = 'Rotterdam, Nederland';
@@ -1768,6 +1772,10 @@ app.get('/api/threats/live-sync', async (_req, res) => {
                 sector = 'TELECOM_EN_INTERNET';
                 victim = 'Akira Ransomware-Infrastructuur & Bulletproof Hoster m00nservice (NL Takedown)';
                 location = 'Nederland (Politie Team Cybercrime Takedown)';
+              } else if (lower.includes('belgische belastingdienst') || lower.includes('fod financi')) {
+                sector = 'RIJKSOVERHEID_EN_DEFENSIE';
+                victim = 'FOD Financiën (Belgische belastingdienst)';
+                location = 'België (ook relevant voor NL-grensarbeiders)';
               } else if (lower.includes('aivd') || lower.includes('politie') || lower.includes('gemeente') || lower.includes('belastingdienst')) {
                 sector = 'RIJKSOVERHEID_EN_DEFENSIE';
                 victim = 'Rijksoverheid, Politie & Publieke Sector NL';
@@ -3040,12 +3048,13 @@ app.delete('/api/feedback/:id', (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
-// NIEUWSBRIEF AANMELDINGEN ENDPOINT
+// NIEUWSBRIEF AANMELDINGEN & DAGELIJKSE VERZENDING ENDPOINTS
 // ---------------------------------------------------------------------------
 interface NewsletterSubscriber {
   email: string;
   frequency: 'DAGELIJKS' | 'DIRECT_KRITIEK';
   subscribedAt: string;
+  lastDailySentDate?: string;
 }
 
 const NEWSLETTER_FILE = path.resolve(__dirname, 'newsletter_subscribers.json');
@@ -3074,115 +3083,287 @@ function saveNewsletterSubscribers(list: NewsletterSubscriber[]): void {
 const cleanMailEnv = (val?: string): string =>
   (val || '').trim().replace(/^["']|["']$/g, '').trim();
 
-async function sendNewsletterConfirmationEmail(
-  email: string,
-  frequency: 'DAGELIJKS' | 'DIRECT_KRITIEK'
-): Promise<{ sent: boolean; reason?: string }> {
-  const freqLabel =
-    frequency === 'DIRECT_KRITIEK'
-      ? 'Direct bij kritieke cyberalerts'
-      : 'Dagelijks overzicht van cyberdreigingen';
+function getMailTransportConfig(): {
+  mailConfigured: boolean;
+  provider: 'resend' | 'smtp' | 'none';
+  fromAddress: string;
+  resendApiKey: string;
+  smtpHost: string;
+  smtpPort: number;
+  smtpUser: string;
+  smtpPass: string;
+} {
+  const resendApiKey = cleanMailEnv(process.env.RESEND_API_KEY);
+  const smtpPass = cleanMailEnv(process.env.SMTP_PASS);
+  const smtpHost = cleanMailEnv(process.env.SMTP_HOST) || 'mail.mijndomein.nl';
+  const smtpPort = Number(cleanMailEnv(process.env.SMTP_PORT) || 465);
+  const smtpUser = cleanMailEnv(process.env.SMTP_USER) || 'info@bedreigingsmonitor.nl';
   const fromAddress =
     cleanMailEnv(process.env.SMTP_FROM) || 'Bedreigingsmonitor.nl <info@bedreigingsmonitor.nl>';
-  const subject = 'Bevestiging aanmelding CTI-nieuwsbrief — Bedreigingsmonitor.nl';
-  const textBody = [
-    'Beste lezer,',
-    '',
-    'Hartelijk dank voor uw aanmelding voor de CTI-nieuwsbrief van Bedreigingsmonitor.nl.',
-    '',
-    `Gekozen frequentie: ${freqLabel}`,
-    `Geregistreerd e-mailadres: ${email}`,
-    '',
-    'U ontvangt voortaan actuele meldingen over kritieke Nederlandse cyberaanvallen, ransomware-claims en NCSC-NL noodupdates.',
-    '',
-    'Bekijk het actuele overzicht op: https://bedreigingsmonitor.nl',
-    'Uitschrijven of voorkeur aanpassen? Mail naar info@bedreigingsmonitor.nl.',
-    '',
-    'Met vriendelijke groet,',
-    'Bedreigingsmonitor.nl',
-  ].join('\n');
 
-  const htmlBody = `
-    <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#0f172a;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;">
-      <h2 style="margin:0 0 12px;color:#047857;font-size:20px;">Aanmelding Nieuwsbrief Bevestigd</h2>
-      <p style="margin:0 0 14px;line-height:1.6;">Beste lezer,</p>
-      <p style="margin:0 0 14px;line-height:1.6;">
-        Hartelijk dank voor uw aanmelding voor de <strong>CTI-nieuwsbrief van Bedreigingsmonitor.nl</strong>.
-      </p>
-      <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:8px;padding:12px 16px;margin:0 0 16px;">
-        <p style="margin:0 0 6px;font-size:14px;"><strong>E-mailadres:</strong> ${email}</p>
-        <p style="margin:0;font-size:14px;"><strong>Frequentie:</strong> ${freqLabel}</p>
-      </div>
-      <p style="margin:0 0 16px;line-height:1.6;">
-        U blijft op de hoogte van kritieke Nederlandse cyberaanvallen, ransomware-claims en NCSC-NL noodupdates.
-      </p>
-      <p style="margin:0 0 18px;">
-        <a href="https://bedreigingsmonitor.nl" style="display:inline-block;background:#047857;color:#ffffff;text-decoration:none;font-weight:bold;padding:10px 18px;border-radius:8px;">Open Bedreigingsmonitor.nl</a>
-      </p>
-      <p style="margin:0;font-size:12px;color:#64748b;">
-        Wilt u zich uitschrijven? Stuur een bericht naar <a href="mailto:info@bedreigingsmonitor.nl" style="color:#047857;">info@bedreigingsmonitor.nl</a>.
-      </p>
-    </div>
-  `.trim();
-
-  const resendApiKey = cleanMailEnv(process.env.RESEND_API_KEY);
   if (resendApiKey) {
+    return {
+      mailConfigured: true,
+      provider: 'resend',
+      fromAddress,
+      resendApiKey,
+      smtpHost,
+      smtpPort,
+      smtpUser,
+      smtpPass,
+    };
+  }
+  if (smtpPass) {
+    return {
+      mailConfigured: true,
+      provider: 'smtp',
+      fromAddress,
+      resendApiKey,
+      smtpHost,
+      smtpPort,
+      smtpUser,
+      smtpPass,
+    };
+  }
+  return {
+    mailConfigured: false,
+    provider: 'none',
+    fromAddress,
+    resendApiKey,
+    smtpHost,
+    smtpPort,
+    smtpUser,
+    smtpPass,
+  };
+}
+
+async function sendEmailViaConfiguredTransport(params: {
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
+}): Promise<{ sent: boolean; reason?: string; errorDetail?: string }> {
+  const cfg = getMailTransportConfig();
+  if (!cfg.mailConfigured) {
+    return {
+      sent: false,
+      reason: 'SMTP_NOT_CONFIGURED',
+      errorDetail: 'RESEND_API_KEY en SMTP_PASS ontbreken in de serveromgeving.',
+    };
+  }
+
+  if (cfg.provider === 'resend') {
     try {
       const resendRes = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: {
-          Authorization: `Bearer ${resendApiKey}`,
+          Authorization: `Bearer ${cfg.resendApiKey}`,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          from: fromAddress,
-          to: [email],
+          from: cfg.fromAddress,
+          to: [params.to],
           reply_to: 'info@bedreigingsmonitor.nl',
-          subject,
-          text: textBody,
-          html: htmlBody,
+          subject: params.subject,
+          text: params.text,
+          html: params.html,
         }),
       });
       if (resendRes.ok) return { sent: true };
-      return { sent: false, reason: 'RESEND_ERROR' };
-    } catch {
-      return { sent: false, reason: 'RESEND_NETWORK_ERROR' };
+      const errTxt = await resendRes.text().catch(() => '');
+      return {
+        sent: false,
+        reason: 'RESEND_ERROR',
+        errorDetail: `Resend HTTP ${resendRes.status}: ${errTxt.slice(0, 180)}`,
+      };
+    } catch (err: any) {
+      return {
+        sent: false,
+        reason: 'RESEND_NETWORK_ERROR',
+        errorDetail: err?.message || 'Netwerkfout naar api.resend.com',
+      };
     }
   }
 
-  const smtpPass = cleanMailEnv(process.env.SMTP_PASS);
-  if (!smtpPass) {
-    return { sent: false, reason: 'SMTP_NOT_CONFIGURED' };
-  }
-
-  const smtpHost = cleanMailEnv(process.env.SMTP_HOST) || 'mail.mijndomein.nl';
-  const smtpPort = Number(cleanMailEnv(process.env.SMTP_PORT) || 465);
-  const smtpUser = cleanMailEnv(process.env.SMTP_USER) || 'info@bedreigingsmonitor.nl';
-
   try {
     const transporter = nodemailer.createTransport({
-      host: smtpHost,
-      port: smtpPort,
-      secure: smtpPort === 465,
+      host: cfg.smtpHost,
+      port: cfg.smtpPort,
+      secure: cfg.smtpPort === 465,
       auth: {
-        user: smtpUser,
-        pass: smtpPass,
+        user: cfg.smtpUser,
+        pass: cfg.smtpPass,
       },
-      connectionTimeout: 8000,
+      connectionTimeout: 9000,
     });
     await transporter.sendMail({
-      from: fromAddress,
-      to: email,
+      from: cfg.fromAddress,
+      to: params.to,
       replyTo: 'info@bedreigingsmonitor.nl',
-      subject,
-      text: textBody,
-      html: htmlBody,
+      subject: params.subject,
+      text: params.text,
+      html: params.html,
     });
     return { sent: true };
-  } catch (err) {
+  } catch (err: any) {
     console.error('[Nieuwsbrief] SMTP verzendfout:', err);
-    return { sent: false, reason: 'SMTP_SEND_FAILED' };
+    return {
+      sent: false,
+      reason: 'SMTP_SEND_FAILED',
+      errorDetail: err?.message || 'SMTP verbinding of authenticatie mislukt',
+    };
   }
+}
+
+function getAmsterdamDateKey(d: Date = new Date()): { dateKey: string; hour: number } {
+  const dateKey = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Amsterdam',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(d);
+  const hourStr = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Amsterdam',
+    hour: '2-digit',
+    hour12: false,
+  }).format(d);
+  return { dateKey, hour: parseInt(hourStr, 10) || 0 };
+}
+
+async function getLiveNewsletterSnapshot(): Promise<{ liveThreats: any[]; dtnStatus: any }> {
+  if (liveSyncCache && Date.now() - liveSyncCache.timestamp < 5 * 60 * 1000 && liveSyncCache.data?.liveThreats?.length) {
+    return {
+      liveThreats: liveSyncCache.data.liveThreats,
+      dtnStatus: liveSyncCache.data.dtnStatus || null,
+    };
+  }
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 7500);
+    const r = await fetch(`http://127.0.0.1:${PORT}/api/threats/live-sync`, {
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (r.ok) {
+      const data = await r.json();
+      if (Array.isArray(data?.liveThreats) && data.liveThreats.length > 0) {
+        return {
+          liveThreats: data.liveThreats,
+          dtnStatus: data.dtnStatus || null,
+        };
+      }
+    }
+  } catch {
+    // fallback directly to NCTV DTN fetch
+  }
+  const dtn = await fetchNctvDtnStatus().catch(() => null);
+  return {
+    liveThreats: dtn?.threatItem ? [dtn.threatItem] : [],
+    dtnStatus: dtn?.dtnStatus || null,
+  };
+}
+
+async function dispatchDailyNewsletter(options: {
+  targetEmail?: string;
+  force?: boolean;
+  previewOnly?: boolean;
+}) {
+  const { liveThreats, dtnStatus } = await getLiveNewsletterSnapshot();
+  const cfg = getMailTransportConfig();
+  const { dateKey } = getAmsterdamDateKey();
+
+  if (options.previewOnly) {
+    const digest = buildDailyNewsletterDigest({
+      threats: liveThreats,
+      dtnStatus,
+      recipientEmail: options.targetEmail,
+      frequency: 'DAGELIJKS',
+    });
+    return {
+      success: true,
+      mailConfigured: cfg.mailConfigured,
+      provider: cfg.provider,
+      sentCount: 0,
+      preview: digest,
+    };
+  }
+
+  const subscribers = getNewsletterSubscribers();
+  let targets: NewsletterSubscriber[] = [];
+  if (options.targetEmail) {
+    const cleanTarget = options.targetEmail.trim().toLowerCase();
+    const existing = subscribers.find((s) => s.email === cleanTarget);
+    targets = existing
+      ? [existing]
+      : [{ email: cleanTarget, frequency: 'DAGELIJKS', subscribedAt: new Date().toISOString() }];
+  } else {
+    targets = subscribers.filter(
+      (s) => s.frequency === 'DAGELIJKS' && (options.force || s.lastDailySentDate !== dateKey)
+    );
+  }
+
+  const sampleDigest = buildDailyNewsletterDigest({
+    threats: liveThreats,
+    dtnStatus,
+    recipientEmail: targets[0]?.email || options.targetEmail,
+    frequency: targets[0]?.frequency || 'DAGELIJKS',
+  });
+
+  if (!cfg.mailConfigured) {
+    return {
+      success: false,
+      mailConfigured: false,
+      provider: cfg.provider,
+      reason: 'SMTP_NOT_CONFIGURED',
+      errorDetail: 'RESEND_API_KEY en SMTP_PASS ontbreken in de serveromgeving.',
+      sentCount: 0,
+      targetCount: targets.length,
+      preview: sampleDigest,
+    };
+  }
+
+  let sentCount = 0;
+  const failures: Array<{ email: string; reason?: string; errorDetail?: string }> = [];
+
+  for (const sub of targets) {
+    const digest = buildDailyNewsletterDigest({
+      threats: liveThreats,
+      dtnStatus,
+      recipientEmail: sub.email,
+      frequency: sub.frequency,
+    });
+    const mailRes = await sendEmailViaConfiguredTransport({
+      to: sub.email,
+      subject: digest.subject,
+      text: digest.textBody,
+      html: digest.htmlBody,
+    });
+    if (mailRes.sent) {
+      sentCount++;
+      const idx = subscribers.findIndex((s) => s.email === sub.email);
+      if (idx >= 0) {
+        subscribers[idx].lastDailySentDate = dateKey;
+      }
+    } else {
+      failures.push({ email: sub.email, reason: mailRes.reason, errorDetail: mailRes.errorDetail });
+    }
+  }
+
+  if (sentCount > 0) {
+    saveNewsletterSubscribers(subscribers);
+  }
+
+  return {
+    success: sentCount > 0 || targets.length === 0,
+    mailConfigured: true,
+    provider: cfg.provider,
+    sentCount,
+    targetCount: targets.length,
+    failures,
+    reason: failures[0]?.reason,
+    errorDetail: failures[0]?.errorDetail,
+    preview: sampleDigest,
+  };
 }
 
 app.post('/api/newsletter/subscribe', async (req, res) => {
@@ -3199,10 +3380,12 @@ app.post('/api/newsletter/subscribe', async (req, res) => {
 
   const subscribers = getNewsletterSubscribers();
   const existingIdx = subscribers.findIndex((s) => s.email === email);
+  const { dateKey } = getAmsterdamDateKey();
   const record: NewsletterSubscriber = {
     email,
     frequency,
     subscribedAt: new Date().toISOString(),
+    lastDailySentDate: existingIdx >= 0 ? subscribers[existingIdx].lastDailySentDate : undefined,
   };
 
   if (existingIdx >= 0) {
@@ -3210,29 +3393,114 @@ app.post('/api/newsletter/subscribe', async (req, res) => {
   } else {
     subscribers.unshift(record);
   }
-  saveNewsletterSubscribers(subscribers);
 
-  const emailResult = await sendNewsletterConfirmationEmail(email, frequency);
+  const cfg = getMailTransportConfig();
+  const { liveThreats, dtnStatus } = await getLiveNewsletterSnapshot();
+  const welcomeDigest = buildDailyNewsletterDigest({
+    threats: liveThreats,
+    dtnStatus,
+    recipientEmail: email,
+    frequency,
+    isConfirmationIncluded: true,
+  });
+
+  const emailResult = await sendEmailViaConfiguredTransport({
+    to: email,
+    subject: welcomeDigest.subject,
+    text: welcomeDigest.textBody,
+    html: welcomeDigest.htmlBody,
+  });
+
+  if (emailResult.sent) {
+    const savedIdx = subscribers.findIndex((s) => s.email === email);
+    if (savedIdx >= 0) {
+      subscribers[savedIdx].lastDailySentDate = dateKey;
+    }
+  }
+  saveNewsletterSubscribers(subscribers);
 
   return res.status(existingIdx >= 0 ? 200 : 201).json({
     success: true,
     alreadySubscribed: existingIdx >= 0,
+    mailConfigured: cfg.mailConfigured,
+    provider: cfg.provider,
     emailSent: emailResult.sent,
     emailReason: emailResult.reason,
+    emailErrorDetail: emailResult.errorDetail,
     subscriber: record,
     totalSubscribers: subscribers.length,
+    preview: welcomeDigest,
     message: emailResult.sent
-      ? `U bent aangemeld! Er is een bevestigingsmail verstuurd naar ${email}.`
-      : `Aanmelding bevestigd en opgeslagen voor ${email}.`,
+      ? `U bent aangemeld! Het bevestigingsbericht mét het actuele dagoverzicht is direct verstuurd naar ${email}.`
+      : cfg.mailConfigured
+      ? `Aanmelding opgeslagen voor ${email}, maar verzenden mislukte (${emailResult.reason || 'MAIL_ERROR'}). Controleer de mailinstellingen.`
+      : `Aanmelding opgeslagen voor ${email}, maar er kan nog geen e-mail verstuurd worden omdat RESEND_API_KEY of SMTP_PASS nog niet op de server is ingesteld.`,
   });
 });
 
 app.get('/api/newsletter/subscribe', (_req, res) => {
   const subscribers = getNewsletterSubscribers();
+  const cfg = getMailTransportConfig();
   res.json({
     success: true,
+    mailConfigured: cfg.mailConfigured,
+    provider: cfg.provider,
     totalSubscribers: subscribers.length,
   });
+});
+
+app.get('/api/newsletter/status', (req, res) => {
+  const subscribers = getNewsletterSubscribers();
+  const cfg = getMailTransportConfig();
+  const queryEmail = String(req.query?.email || '').trim().toLowerCase();
+  const found = queryEmail ? subscribers.find((s) => s.email === queryEmail) : undefined;
+  res.json({
+    success: true,
+    mailConfigured: cfg.mailConfigured,
+    provider: cfg.provider,
+    totalSubscribers: subscribers.length,
+    dailySchedule: 'Dagelijks om 08:00 CET (Europe/Amsterdam)',
+    subscriberStatus: found
+      ? {
+          subscribed: true,
+          frequency: found.frequency,
+          subscribedAt: found.subscribedAt,
+          lastDailySentDate: found.lastDailySentDate || null,
+        }
+      : { subscribed: false },
+  });
+});
+
+app.all('/api/newsletter/send-daily', async (req, res) => {
+  try {
+    const email = String(req.body?.email || req.query?.email || '').trim().toLowerCase();
+    const previewOnly = req.body?.previewOnly === true || req.query?.preview === '1';
+    const force = req.body?.force === true || req.query?.force === '1';
+
+    // Protect mass-broadcast cron endpoint if CRON_SECRET is set and no specific preview/single-recipient was requested
+    const cronSecret = cleanMailEnv(process.env.CRON_SECRET);
+    const authHeader = String(req.get('authorization') || '');
+    if (!previewOnly && !email && cronSecret && authHeader !== `Bearer ${cronSecret}`) {
+      return res.status(401).json({ success: false, error: 'Ongeldige cron-autorisatie.' });
+    }
+
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({ success: false, error: 'Vul een geldig e-mailadres in.' });
+    }
+
+    const result = await dispatchDailyNewsletter({
+      targetEmail: email || undefined,
+      force,
+      previewOnly,
+    });
+
+    return res.status(result.success || previewOnly ? 200 : 200).json(result);
+  } catch (err: any) {
+    return res.status(500).json({
+      success: false,
+      error: err?.message || 'Fout bij opbouwen of verzenden van dagelijkse nieuwsbrief.',
+    });
+  }
 });
 
 // ---------------------------------------------------------------------------
@@ -3414,6 +3682,24 @@ async function startServer() {
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`[Bedreigingsmonitor.nl] Server draait op http://0.0.0.0:${PORT}`);
+
+    // Dagelijkse CTI-nieuwsbrief scheduler (verstuurt vanaf 08:00 Europe/Amsterdam als mail is geconfigureerd)
+    const runDailyNewsletterCheck = async () => {
+      try {
+        const cfg = getMailTransportConfig();
+        if (!cfg.mailConfigured) return;
+        const { dateKey, hour } = getAmsterdamDateKey();
+        if (hour < 8) return;
+        const subs = getNewsletterSubscribers();
+        const due = subs.some((s) => s.frequency === 'DAGELIJKS' && s.lastDailySentDate !== dateKey);
+        if (!due) return;
+        await dispatchDailyNewsletter({ force: false });
+      } catch (err) {
+        console.warn('[Nieuwsbrief] Dagelijkse scheduler fout:', err);
+      }
+    };
+    setTimeout(runDailyNewsletterCheck, 15000);
+    setInterval(runDailyNewsletterCheck, 30 * 60 * 1000);
   });
 }
 
