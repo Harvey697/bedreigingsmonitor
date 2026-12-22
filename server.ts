@@ -3433,8 +3433,8 @@ app.post('/api/newsletter/subscribe', async (req, res) => {
     message: emailResult.sent
       ? `U bent aangemeld! Het bevestigingsbericht mét het actuele dagoverzicht is direct verstuurd naar ${email}.`
       : cfg.mailConfigured
-      ? `Aanmelding opgeslagen voor ${email}, maar verzenden mislukte (${emailResult.reason || 'MAIL_ERROR'}). Controleer de mailinstellingen.`
-      : `Aanmelding opgeslagen voor ${email}, maar er kan nog geen e-mail verstuurd worden omdat RESEND_API_KEY of SMTP_PASS nog niet op de server is ingesteld.`,
+      ? `Aanmelding opgeslagen voor ${email}, maar verzenden lukte op dit moment niet.`
+      : `Uw aanmelding voor ${email} is opgeslagen. Bekijk het dagoverzicht direct via 'Bekijk nieuwsbrief vandaag'.`,
   });
 });
 

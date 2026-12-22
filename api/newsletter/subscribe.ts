@@ -245,8 +245,8 @@ export async function POST(request: Request) {
         message: emailResult.sent
           ? `U bent aangemeld! Het bevestigingsbericht mét het actuele dagoverzicht is direct verstuurd naar ${email}.`
           : emailResult.mailConfigured
-          ? `Aanmelding ontvangen voor ${email}, maar verzenden mislukte (${emailResult.reason || 'MAIL_ERROR'}).`
-          : `Aanmelding lokaal opgeslagen voor ${email}, maar er kan nog geen e-mail verstuurd worden omdat RESEND_API_KEY of SMTP_PASS nog niet in Vercel Environment Variables staat.`,
+          ? `Aanmelding ontvangen voor ${email}, maar verzenden lukte op dit moment niet.`
+          : `Uw aanmelding voor ${email} is opgeslagen. Bekijk het dagoverzicht direct via 'Bekijk nieuwsbrief vandaag'.`,
       }),
       {
         status: 201,

@@ -269,7 +269,14 @@ export default function App() {
           data?.message ||
           (sentEmail
             ? `U bent aangemeld! Het bevestigingsbericht mét het actuele dagoverzicht is direct verstuurd naar ${cleanedEmail}.`
-            : `Aanmelding opgeslagen voor ${cleanedEmail}, maar e-mail kon nog niet worden verstuurd.`);
+            : `Uw aanmelding voor ${cleanedEmail} is opgeslagen.`);
+        if (
+          !sentEmail &&
+          (reasonStr === 'SMTP_NOT_CONFIGURED' ||
+            /RESEND_API_KEY|SMTP_PASS/i.test(resolvedMsg))
+        ) {
+          resolvedMsg = `Uw aanmelding voor ${cleanedEmail} is opgeslagen. Bekijk het dagoverzicht direct via 'Bekijk nieuwsbrief vandaag'.`;
+        }
       } else {
         const errData = await res.json().catch(() => null);
         if (errData?.error && res.status === 400) {
@@ -318,13 +325,13 @@ export default function App() {
         setNewsletterEmailSent(false);
         setNewsletterMailReason('SMTP_NOT_CONFIGURED');
         setNewsletterFeedbackMsg(
-          'Kan nog niet mailen: voeg RESEND_API_KEY (of SMTP_PASS) toe in Vercel Environment Variables / AI Studio Secrets.'
+          'E-mailverzending is momenteel tijdelijk niet beschikbaar. Gebruik \'Bekijk nieuwsbrief vandaag\' om de briefing direct te lezen.'
         );
       } else {
         setNewsletterEmailSent(false);
         setNewsletterMailReason(data?.reason || 'MAIL_ERROR');
         setNewsletterFeedbackMsg(
-          `Verzenden mislukt (${data?.errorDetail || data?.reason || 'onbekende fout'}).`
+          'Het versturen lukte niet op dit moment. Probeer het later opnieuw of bekijk de nieuwsbrief direct op deze pagina.'
         );
       }
     } catch {
@@ -2789,20 +2796,10 @@ export default function App() {
               </div>
 
               {newsletterStatus === 'success' && subscribedNewsletterEmail ? (
-                <div
-                  className={`flex flex-col gap-2 bg-white border rounded-xl px-4 py-3 shadow-xs ${
-                    newsletterMailConfigured === false || newsletterMailReason === 'SMTP_NOT_CONFIGURED'
-                      ? 'border-amber-300'
-                      : 'border-emerald-300'
-                  }`}
-                >
+                <div className="flex flex-col gap-2 bg-white border border-emerald-300 rounded-xl px-4 py-3 shadow-xs">
                   <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5">
                     <div className="flex items-center gap-2 text-slate-900 text-xs sm:text-sm font-bold">
-                      <CheckCircle2
-                        className={`w-4 h-4 shrink-0 ${
-                          newsletterMailConfigured === false ? 'text-amber-600' : 'text-emerald-600'
-                        }`}
-                      />
+                      <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
                       <span>
                         Aangemeld (<span className="font-mono-code">{subscribedNewsletterEmail}</span> ·{' '}
                         {newsletterFrequency === 'DIRECT_KRITIEK' ? 'Direct bij kritieke alerts' : 'Dagelijks overzicht'})
@@ -2826,18 +2823,10 @@ export default function App() {
                       className={`text-xs leading-relaxed ${
                         newsletterEmailSent
                           ? 'text-emerald-700 font-semibold'
-                          : newsletterMailConfigured === false || newsletterMailReason
-                          ? 'text-amber-800 font-semibold'
                           : 'text-slate-600'
                       }`}
                     >
                       {newsletterFeedbackMsg}
-                    </p>
-                  )}
-
-                  {newsletterMailConfigured === false && !newsletterFeedbackMsg.includes('RESEND_API_KEY') && (
-                    <p className="text-xs text-amber-800 font-semibold leading-relaxed">
-                      E-mailverzending staat op deze server nog niet geactiveerd: stel <code className="font-mono-code">RESEND_API_KEY</code> (of <code className="font-mono-code">SMTP_PASS</code>) in om dagelijkse mails om 08:00 CET te ontvangen.
                     </p>
                   )}
 
@@ -2911,7 +2900,7 @@ export default function App() {
             {newsletterStatus !== 'error' && (
               <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-code text-slate-500">
                 <span>
-                  Kosteloos · Dagelijks om 08:00 CET · {newsletterMailConfigured === true ? 'Mailserver actief' : newsletterMailConfigured === false ? 'Mailserver vereist RESEND_API_KEY of SMTP_PASS' : 'Alleen geverifieerde Nederlandse CTI & NCTV alerts'}
+                  Kosteloos · Dagelijks om 08:00 CET · Alleen geverifieerde Nederlandse CTI &amp; NCTV alerts
                 </span>
                 <button
                   type="button"
