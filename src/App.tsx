@@ -342,10 +342,11 @@ export default function App() {
   };
 
   // Live OSINT & NCSC-NL Real-time Synchronizer (houdt meldingen 24/7 actueel)
-  const handleRunLiveOsintSync = async (_isManualOrBackgroundUpdate: unknown = true) => {
+  const handleRunLiveOsintSync = async (isManualOrBackgroundUpdate: unknown = true) => {
     setIsSyncingLiveFeeds(true);
     try {
-      const result = await syncLiveThreatFeeds();
+      const forceRefresh = isManualOrBackgroundUpdate === true;
+      const result = await syncLiveThreatFeeds(forceRefresh);
       const freshBase = normalizeThreatsToCurrentDate(INITIAL_THREATS);
       if (result.liveThreats.length > 0) {
         const sortedLive = sortThreatsNewestFirst(deduplicateThreats(result.liveThreats));
@@ -1429,20 +1430,8 @@ export default function App() {
               )}
 
               {liveOsintThreats.length > 0 && (() => {
-                const topSectionFingerprints = new Set(
-                  threats
-                    .filter((t) =>
-                      selectedSector !== 'ALL'
-                        ? t.targetSector === selectedSector
-                        : t.severity === 'KRITIEK' && t.isDutchVitalInfra
-                    )
-                    .slice(0, 6)
-                    .map((t) => getThreatTopicFingerprint(t))
-                );
-                const uniqueLiveItems = liveOsintThreats.filter(
-                  (item) => !topSectionFingerprints.has(getThreatTopicFingerprint(item))
-                );
-                const allLiveItems = uniqueLiveItems.length > 0 ? uniqueLiveItems : liveOsintThreats;
+                // Toon alle live meldingen direct nieuwste-eerst in NL Focus (inclusief de nieuwste meldingen van vandaag)
+                const allLiveItems = liveOsintThreats;
                 const livePerPage = 8;
                 const totalLivePages = Math.max(1, Math.ceil(allLiveItems.length / livePerPage));
                 const safeLivePage = Math.min(liveOsintPage, totalLivePages);

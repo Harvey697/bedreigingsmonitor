@@ -91,7 +91,11 @@ function parseServerRssItems(
       .map((m) => decodeXmlEntities(m[1]).toUpperCase())
       .filter(Boolean);
     const title = titleMatch ? decodeXmlEntities(titleMatch[1]) : '';
-    const description = descMatch ? decodeXmlEntities(descMatch[1]).slice(0, 620) : '';
+    const rawDescText = descMatch ? decodeXmlEntities(descMatch[1]) : '';
+    const description =
+      rawDescText.length > 1800
+        ? rawDescText.slice(0, rawDescText.lastIndexOf('.', 1800) > 900 ? rawDescText.lastIndexOf('.', 1800) + 1 : rawDescText.lastIndexOf(' ', 1800)).trim()
+        : rawDescText;
     const contentEncoded = encodedMatch ? decodeXmlEntities(encodedMatch[1]) : '';
     const nlDomains = extractNlDomainsFromText(`${title} ${description} ${contentEncoded}`);
     items.push({
@@ -158,7 +162,17 @@ async function scrapeSecurityNlPrimarySources(postingUrl: string): Promise<{
         domain,
       });
     }
-    const cleanBody = decodeXmlEntities(chunk).slice(0, 620);
+    const fullClean = decodeXmlEntities(chunk)
+      .replace(/\(\s+/g, '(')
+      .replace(/\s+\)/g, ')')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const cleanBody =
+      fullClean.length > 2200
+        ? fullClean
+            .slice(0, fullClean.lastIndexOf('.', 2200) > 1000 ? fullClean.lastIndexOf('.', 2200) + 1 : fullClean.lastIndexOf(' ', 2200))
+            .trim()
+        : fullClean;
     return { fullBodyExcerpt: cleanBody, citedSources };
   } catch {
     return { fullBodyExcerpt: '', citedSources: [] };
@@ -656,7 +670,7 @@ export async function GET(_request: Request) {
                 fullBodyExcerpt: '',
                 citedSources: [],
               };
-              if (item.link && item.link.includes('security.nl/posting/') && idx < 6) {
+              if (item.link && item.link.includes('security.nl/posting/') && idx < 12) {
                 deepScraped = await scrapeSecurityNlPrimarySources(item.link);
               }
 

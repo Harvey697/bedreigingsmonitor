@@ -1110,7 +1110,11 @@ function parseServerRssItems(
       .map((m) => decodeXmlEntities(m[1]).toUpperCase())
       .filter(Boolean);
     const title = titleMatch ? decodeXmlEntities(titleMatch[1]) : '';
-    const description = descMatch ? decodeXmlEntities(descMatch[1]).slice(0, 620) : '';
+    const rawDescText = descMatch ? decodeXmlEntities(descMatch[1]) : '';
+    const description =
+      rawDescText.length > 1800
+        ? rawDescText.slice(0, rawDescText.lastIndexOf('.', 1800) > 900 ? rawDescText.lastIndexOf('.', 1800) + 1 : rawDescText.lastIndexOf(' ', 1800)).trim()
+        : rawDescText;
     const contentEncoded = encodedMatch ? decodeXmlEntities(encodedMatch[1]) : '';
     const nlDomains = extractNlDomainsFromText(`${title} ${description} ${contentEncoded}`);
     items.push({
@@ -1177,7 +1181,17 @@ async function scrapeSecurityNlPrimarySources(postingUrl: string): Promise<{
         domain,
       });
     }
-    const cleanBody = decodeXmlEntities(chunk).slice(0, 620);
+    const fullClean = decodeXmlEntities(chunk)
+      .replace(/\(\s+/g, '(')
+      .replace(/\s+\)/g, ')')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const cleanBody =
+      fullClean.length > 2200
+        ? fullClean
+            .slice(0, fullClean.lastIndexOf('.', 2200) > 1000 ? fullClean.lastIndexOf('.', 2200) + 1 : fullClean.lastIndexOf(' ', 2200))
+            .trim()
+        : fullClean;
     return { fullBodyExcerpt: cleanBody, citedSources };
   } catch {
     return { fullBodyExcerpt: '', citedSources: [] };
@@ -1445,10 +1459,11 @@ async function fetchNctvDtnStatus(): Promise<{
   }
 }
 
-app.get('/api/threats/live-sync', async (_req, res) => {
+app.get('/api/threats/live-sync', async (req, res) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   try {
-    if (liveSyncCache && Date.now() - liveSyncCache.timestamp < 45 * 1000) {
+    const forceRefresh = req.query?.refresh === '1' || req.query?.refresh === 'true';
+    if (!forceRefresh && liveSyncCache && Date.now() - liveSyncCache.timestamp < 45 * 1000) {
       return res.json(liveSyncCache.data);
     }
 
@@ -1670,12 +1685,12 @@ app.get('/api/threats/live-sync', async (_req, res) => {
               const ageDays = (Date.now() - pubDate.getTime()) / (1000 * 60 * 60 * 24);
               if (ageDays > 10) return;
 
-              // Deep-scrape Security.NL article body & cited primary sources for the top 8 items
+              // Deep-scrape Security.NL article body & cited primary sources for the top 12 items
               let deepScraped: { fullBodyExcerpt: string; citedSources: Array<{ url: string; label: string; domain: string }> } = {
                 fullBodyExcerpt: '',
                 citedSources: [],
               };
-              if (item.link && item.link.includes('security.nl/posting/') && idx < 8) {
+              if (item.link && item.link.includes('security.nl/posting/') && idx < 12) {
                 deepScraped = await scrapeSecurityNlPrimarySources(item.link);
               }
 

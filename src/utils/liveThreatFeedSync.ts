@@ -724,11 +724,11 @@ export function parseThreatTimestampMs(threat: Partial<ThreatItem> | string): nu
  */
 export function sortThreatsNewestFirst(threats: ThreatItem[]): ThreatItem[] {
   return [...threats].sort((a, b) => {
+    const tsDiff = parseThreatTimestampMs(b) - parseThreatTimestampMs(a);
+    if (tsDiff !== 0) return tsDiff;
     const aNl = a.isDutchVitalInfra ? 1 : 0;
     const bNl = b.isDutchVitalInfra ? 1 : 0;
     if (bNl !== aNl) return bNl - aNl;
-    const tsDiff = parseThreatTimestampMs(b) - parseThreatTimestampMs(a);
-    if (tsDiff !== 0) return tsDiff;
     const aLive = a.id.startsWith('live-osint-srv-') || a.id.startsWith('live-osint-rss-') ? 1 : 0;
     const bLive = b.id.startsWith('live-osint-srv-') || b.id.startsWith('live-osint-rss-') ? 1 : 0;
     return bLive - aLive;
@@ -1204,22 +1204,22 @@ export function isGenuineCyberThreat(titleRaw: string, descRaw: string): boolean
   const lower = `${titleRaw} ${descRaw}`.toLowerCase();
 
   const titleHasHardIncident =
-    /\b(hack|gehackt|hacked|cyberaanval|cyberattack|cyberincident|ransomware|gijzelsoftware|datalek|data breach|data leak|breach|ddos|malware|botnet|infostealers?|nemesiis|hudson rock|compromised hosts?|backdoor|webshell|zero-day|0-day|cve-20\d{2}-\d+|ncsc-20\d{2}-\d+|kwetsbaarheid|kwetsbaarheden|beveiligingslek|lek in|rce|exploit|cobalt strike|offline)\b/.test(titleLower);
+    /\b(hack|gehackt|hacked|cyberaanval|cyberaanvallen|cyberattack|cyberattacks|cyberincident|security-incident|ransomware|gijzelsoftware|datalek|datalekken|data breach|data breaches|data leak|breach|lekt|ddos|malware|botnet|infostealers?|nemesiis|hudson rock|compromised hosts?|backdoor|webshell|zero-day|0-day|cve-20\d{2}-\d+|ncsc-20\d{2}-\d+|kwetsbaarheid|kwetsbaarheden|beveiligingslek|lek in|rce|exploit|cobalt strike|offline|bankstoringen)\b/.test(titleLower);
 
   const isNoiseEditorial =
-    /\b(cookiebanner|automatisch updates installeren|virtual agents|verborgen camera|cloudpoortwachters|denkwerk van leerlingen|leeftijdsverificatie|chatcontrole|digital markets act|wetsvoorstel|lanceert ai-model|introduceert ai|apps voor vinden|versleutelde bestanden zijn straks|versleutelde berichten straks niet meer)\b/.test(titleLower) ||
+    /\b(cookiebanner|automatisch updates installeren|virtual agents|verborgen camera|cloudpoortwachters|denkwerk van leerlingen|leeftijdsverificatie|chatcontrole|digital markets act|wetsvoorstel|lanceert ai-model|introduceert ai|apps voor vinden|versleutelde bestanden zijn straks|versleutelde berichten straks niet meer|juridische gevolgen ondervinden)\b/.test(titleLower) ||
     (/\b(minister:|staatssecretaris:|brussel wijst|tweede kamer|kamerdebat|eff:|onderzoek:|opinie:|review:|getest:)\b/.test(titleLower) && !titleHasHardIncident);
 
   if (isNoiseEditorial) return false;
 
   return (
-    /\b(hack|gehackt|hacken|hackers|hacked|cyberaanval|cyberattack|cyberincident|ransomware|gijzelsoftware|datalek|data breach|data leak|data extortion|extortion|stolen data|breach|ddos|malware|botnet|infostealers?|nemesiis|hudson rock|compromised hosts?|stolen credentials|credential logs?|trojan|backdoor|achterdeur|webshell|spyware|wiper|rootkit|keylogger|phishingcampagne|supplychain|supply-chain|zero-day|0-day|cve-20\d{2}-\d+|ncsc-20\d{2}-\d+|rce|remote code execution|privilege escalation|authenticatie-bypass|auth bypass|sql injection|critical flaw|maximum-severity|cobalt strike|criminal activity|cybercriminaliteit)\b/.test(lower) ||
+    /\b(hack|gehackt|hacken|hackers|hacked|cyberaanval|cyberaanvallen|cyberattack|cyberattacks|cyberincident|security-incident|ransomware|gijzelsoftware|datalek|datalekken|data breach|data breaches|data leak|data extortion|extortion|stolen data|breach|lekt persoonlijke|ddos|malware|botnet|infostealers?|nemesiis|hudson rock|compromised hosts?|stolen credentials|credential logs?|trojan|backdoor|achterdeur|webshell|spyware|wiper|rootkit|keylogger|phishingcampagne|supplychain|supply-chain|zero-day|0-day|cve-20\d{2}-\d+|ncsc-20\d{2}-\d+|rce|remote code execution|privilege escalation|authenticatie-bypass|auth bypass|sql injection|critical flaw|maximum-severity|cobalt strike|criminal activity|cybercriminaliteit|bankstoringen|fraudeslachtoffers|mailboxen doorzocht)\b/.test(lower) ||
     (/\b(kwetsbaarheid|kwetsbaarheden|beveiligingslek|lek in|flaw)\b/.test(lower) &&
-      /\b(patch|patches|gepatcht|verholpen|misbruik|misbruikt|gehackt|aanval|noodupdate|noodpatch|kritiek|ernstig|cisco|microsoft|exchange|ivanti|fortinet|fortra|citrix|vmware|linux|windows|apple|chrome|safari|firefox|nvidia|teamviewer|veeam|zimbra|jetbrains|apache|php|openssl|vpn|firewall|router|server|driver|cloud)\b/.test(lower)) ||
+      /\b(patch|patches|gepatcht|verholpen|misbruik|misbruikt|gehackt|aanval|noodupdate|noodpatch|kritiek|ernstig|cisco|microsoft|exchange|ivanti|fortinet|fortra|citrix|vmware|linux|windows|apple|chrome|safari|firefox|nvidia|teamviewer|veeam|zimbra|jetbrains|apache|php|openssl|openwrt|servicenow|vpn|firewall|router|routers|server|driver|cloud|ai-platform)\b/.test(lower)) ||
     (/\b(botnet|servers?|darknet|darkweb|marktplaats|phishing)\b/.test(lower) &&
       /\b(in beslag genomen|ontmanteld|opgerold|takedown|verstoord|waarschuwt)\b/.test(lower)) ||
-    (/\b(storing|uitgevallen|plat|offline)\b/.test(lower) &&
-      /\b(cyberaanval|ddos|ransomware|schiphol|digid|belastingdienst|ziekenhuis|spoedeisende|bank|ideal|kpn|odido|ns|prorail|tennet|stroomnet)\b/.test(lower))
+    (/\b(storing|storingen|uitgevallen|plat|offline|staakt leveringen)\b/.test(lower) &&
+      /\b(cyberaanval|cyberaanvallen|ddos|ransomware|security-incident|schiphol|digid|belastingdienst|ziekenhuis|spoedeisende|bank|ideal|kpn|odido|ns|prorail|tennet|stroomnet|ivanti)\b/.test(lower))
   );
 }
 
@@ -2793,7 +2793,7 @@ export function getCachedLiveThreats(): {
  * plus verified Dark Web Intelligence (.onion leak sites & underground forums)
  * so static hosting (bedreigingsmonitor.nl) stays 100% up to date automatically!
  */
-export async function syncLiveThreatFeeds(): Promise<{
+export async function syncLiveThreatFeeds(forceRefresh = false): Promise<{
   liveThreats: ThreatItem[];
   dtnStatus: NctvDtnStatusSummary;
   sourcesUsed: string[];
@@ -2859,11 +2859,12 @@ export async function syncLiveThreatFeeds(): Promise<{
       return false;
     };
 
-    const primaryOk = await fetchBackendFeed('/api/threats/live-sync', 8500);
+    const qs = forceRefresh ? `?refresh=1&t=${Date.now()}` : '';
+    const primaryOk = await fetchBackendFeed(`/api/threats/live-sync${qs}`, 8500);
     if (!primaryOk) {
       await Promise.allSettled([
-        fetchBackendFeed('https://ais-pre-ahzjb5b7uvilhl2lxtnytm-84827719818.europe-west2.run.app/api/threats/live-sync', 6500),
-        fetchBackendFeed('https://ais-dev-ahzjb5b7uvilhl2lxtnytm-84827719818.europe-west2.run.app/api/threats/live-sync', 6500),
+        fetchBackendFeed(`https://ais-pre-ahzjb5b7uvilhl2lxtnytm-84827719818.europe-west2.run.app/api/threats/live-sync${qs}`, 6500),
+        fetchBackendFeed(`https://ais-dev-ahzjb5b7uvilhl2lxtnytm-84827719818.europe-west2.run.app/api/threats/live-sync${qs}`, 6500),
       ]);
     }
   }
@@ -3091,19 +3092,20 @@ export async function syncLiveThreatFeeds(): Promise<{
     // continue
   }
 
-  // Sorteer NL-focus eerst en daarbinnen STRIKT op nieuwste publicatietijd eerst, en verwijder hulpvelden
+  // Sorteer STRIKT op nieuwste publicatietijd eerst (met NL-focus als tie-breaker) en verwijder hulpvelden
   liveFetched.sort((a, b) => {
+    const tsDiff = (b._sortTs || 0) - (a._sortTs || 0);
+    if (tsDiff !== 0) return tsDiff;
     const aNlTier = (a._nlPriority || 0) >= 3 ? 1 : 0;
     const bNlTier = (b._nlPriority || 0) >= 3 ? 1 : 0;
-    if (bNlTier !== aNlTier) return bNlTier - aNlTier;
-    return (b._sortTs || 0) - (a._sortTs || 0);
+    return bNlTier - aNlTier;
   });
   const cleanedLiveFetched: ThreatItem[] = liveFetched.map(({ _sortTs, _nlPriority, ...rest }) => rest);
 
   // Plaats echt live opgehaalde meldingen (Vercel/API/RSS/CISA) BOVENAAN en vul aan met geverifieerde fallback
   const finalLiveThreats = sortThreatsNewestFirst(
     deduplicateThreats([...cleanedLiveFetched, ...historicalFallback])
-  ).slice(0, 24);
+  ).slice(0, 36);
 
   const syncedAtFormatted = new Date().toLocaleTimeString('nl-NL', {
     hour: '2-digit',

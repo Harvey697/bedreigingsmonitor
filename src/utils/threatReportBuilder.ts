@@ -109,6 +109,8 @@ function cleanBoilerplate(text: string): string {
     .replace(/\s*\(vermoedelijke aanvalsdatum:\s*\d{4}-\d{2}-\d{2}\)/gi, '')
     .replace(/^(Actuele melding rechtstreeks ingelezen uit [^:]+:\s*)/i, '')
     .replace(/^(Internationale beveiligingsbronnen melden een datalek of hackincident bij [^.]+\.\s*)/i, '')
+    .replace(/\(\s+/g, '(')
+    .replace(/\s+\)/g, ')')
     .replace(/\s+([.,;:!?])/g, '$1')
     .replace(/\s+/g, ' ')
     .trim();
@@ -409,7 +411,7 @@ function summarizeEnglishSecurityArticleNl(
   return null;
 }
 
-function shortenToCrispReport(text: string, maxChars = 640): string {
+function shortenToCrispReport(text: string, maxChars = 1800): string {
   const cleaned = cleanBoilerplate(text);
   if (cleaned.length <= maxChars) return cleaned;
   const sliced = cleaned.slice(0, maxChars);
@@ -422,7 +424,9 @@ function shortenToCrispReport(text: string, maxChars = 640): string {
     if (/(?:\s[A-Z]\.|B\.V\.|N\.V\.|o\.a\.|ca\.|dhr\.|mevr\.)$/i.test(before)) continue;
     return sliced.slice(0, idx + 1).trim();
   }
-  return `${sliced.trim()}...`;
+  const lastSpace = sliced.lastIndexOf(' ');
+  const safeCut = lastSpace > maxChars * 0.6 ? sliced.slice(0, lastSpace) : sliced;
+  return `${safeCut.trim()}…`;
 }
 
 function buildActionableSolutionsByCategory(
@@ -648,10 +652,10 @@ export function buildStructuredThreatBrief(threat: ThreatItem): StructuredThreat
         const bankName = bankMatch ? bankMatch[1] : 'de getroffen bank';
         wat = `Bank ${bankName} heeft haar publieke website tijdelijk uit de lucht gehaald na een cyberaanval. Volgens het bericht blijven klanten wel toegang houden tot hun spaargeld.`;
       } else {
-        wat = shortenToCrispReport(cleanedDesc || headline, 640);
+        wat = shortenToCrispReport(cleanedDesc || headline, 1800);
       }
     } else {
-      wat = shortenToCrispReport(cleanedDesc, 640);
+      wat = shortenToCrispReport(cleanedDesc, 1800);
     }
   }
 
