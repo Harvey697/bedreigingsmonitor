@@ -1460,7 +1460,7 @@ app.get('/api/threats/live-sync', async (_req, res) => {
         nlOnlyRansomware: false,
         isOfficialNlCsirt: false,
         nlPriority: 3,
-        maxItems: 10,
+        maxItems: 15,
       },
       {
         url: 'https://www.computable.nl/feed/',
@@ -1583,31 +1583,31 @@ app.get('/api/threats/live-sync', async (_req, res) => {
 
     const isDutchRelevantText = (textLower: string): boolean =>
       /\b[a-z0-9-]+\.nl\b/.test(textLower) ||
-      /\b(klm|nxp|sidn|vgz|asml|ahold|kpn|odido|ziggo|bunq|aegon|adyen|afas|unit4|nedap|fugro|digid|ncsc|aivd|mivd|vdl|hema|jumbo|eneco|essent|vitens|evides|stedin|alliander|enexis|tennet|gasunie|prorail|achmea|menzis|radboudumc|lumc|umcg|postnl|heineken|randstad|coolblue|wehkamp|uwv|rdw|thtc|saxo|binck|intersolve|ryanair|wizz air|m00nservice)\b/.test(textLower) ||
-      /\b(ing bank|ing group|abn amro|rabobank|nn group|zilveren kruis|albert heijn|vodafoneziggo|waternet|bol\.com|wolters kluwer|den haag|the hague|alphen aan den rijn|umc utrecht|amsterdam umc|erasmus mc|leen bakker|cardialysis|action waarschuwt|verzendpartner|openbaar ministerie|autoriteit persoonsgegevens|epilepsiecentrum sein|slaapcentrum sein|europese luchtvaartmaatschappijen|de telegraaf|de volkskrant|nh nieuws|hart van nederland|marketscreener nederland)\b/.test(textLower) ||
-      /\b(nederland|nederlandse|netherlands|dutch|holland|benelux|amsterdam|rotterdam|utrecht|eindhoven|groningen|tilburg|breda|arnhem|nijmegen|enschede|haarlem|almere|leiden|delft|zwolle|apeldoorn|amersfoort|hilversum|zaandam|veldhoven|maastricht|leeuwarden|venlo|schiphol|surfcert|ams-ix|politie|rijksoverheid|belastingdienst|gemeente|ziekenhuis)\b/.test(textLower);
+      /\b(klm|nxp|sidn|vgz|asml|ahold|kpn|odido|ziggo|bunq|aegon|adyen|afas|unit4|nedap|fugro|digid|ncsc|aivd|mivd|vdl|hema|jumbo|eneco|essent|vitens|evides|stedin|alliander|enexis|tennet|gasunie|prorail|achmea|menzis|radboudumc|lumc|umcg|postnl|heineken|randstad|coolblue|wehkamp|uwv|rdw|thtc|saxo|binck|intersolve|ryanair|wizz air|m00nservice|roompot|bpost|argenta|adecco|yazio|dordrecht|boskalis)\b/.test(textLower) ||
+      /\b(ing bank|ing group|abn amro|rabobank|nn group|zilveren kruis|albert heijn|vodafoneziggo|waternet|bol\.com|wolters kluwer|den haag|the hague|alphen aan den rijn|umc utrecht|amsterdam umc|erasmus mc|leen bakker|cardialysis|action waarschuwt|verzendpartner|openbaar ministerie|autoriteit persoonsgegevens|epilepsiecentrum sein|slaapcentrum sein|europese luchtvaartmaatschappijen|de telegraaf|de volkskrant|nh nieuws|hart van nederland|marketscreener nederland|fod financi|belgische belastingdienst|fraudeslachtoffers)\b/.test(textLower) ||
+      /\b(nederland|nederlandse|netherlands|dutch|holland|benelux|belgië|belgie|belgisch|belgische|vlaams|brussel|antwerpen|gent|amsterdam|rotterdam|utrecht|eindhoven|groningen|tilburg|breda|arnhem|nijmegen|enschede|haarlem|almere|leiden|delft|zwolle|apeldoorn|amersfoort|hilversum|zaandam|veldhoven|maastricht|leeuwarden|venlo|schiphol|surfcert|ams-ix|politie|rijksoverheid|belastingdienst|gemeente|ziekenhuis)\b/.test(textLower);
 
     const isGenuineCyberThreat = (titleRaw: string, descRaw: string): boolean => {
       const titleLower = titleRaw.toLowerCase();
       const lower = `${titleRaw} ${descRaw}`.toLowerCase();
 
       const titleHasHardIncident =
-        /\b(hack|gehackt|hacked|cyberaanval|cyberattack|cyberincident|ransomware|gijzelsoftware|datalek|data breach|data leak|breach|ddos|malware|botnet|infostealers?|nemesiis|hudson rock|compromised hosts?|backdoor|webshell|zero-day|0-day|cve-20\d{2}-\d+|ncsc-20\d{2}-\d+|kwetsbaarheid|kwetsbaarheden|beveiligingslek|lek in|rce|exploit|cobalt strike|offline)\b/.test(titleLower);
+        /\b(hack|gehackt|hacked|cyberaanval|cyberaanvallen|cyberattack|cyberattacks|cyberincident|security-incident|ransomware|gijzelsoftware|datalek|datalekken|data breach|data breaches|data leak|breach|lekt|ddos|malware|botnet|infostealers?|nemesiis|hudson rock|compromised hosts?|backdoor|webshell|zero-day|0-day|cve-20\d{2}-\d+|ncsc-20\d{2}-\d+|kwetsbaarheid|kwetsbaarheden|beveiligingslek|lek in|rce|exploit|cobalt strike|offline|bankstoringen)\b/.test(titleLower);
 
       const isNoiseEditorial =
-        /\b(cookiebanner|automatisch updates installeren|virtual agents|verborgen camera|cloudpoortwachters|denkwerk van leerlingen|leeftijdsverificatie|chatcontrole|digital markets act|wetsvoorstel|lanceert ai-model|introduceert ai|apps voor vinden|versleutelde bestanden zijn straks|versleutelde berichten straks niet meer)\b/.test(titleLower) ||
+        /\b(cookiebanner|automatisch updates installeren|virtual agents|verborgen camera|cloudpoortwachters|denkwerk van leerlingen|leeftijdsverificatie|chatcontrole|digital markets act|wetsvoorstel|lanceert ai-model|introduceert ai|apps voor vinden|versleutelde bestanden zijn straks|versleutelde berichten straks niet meer|juridische gevolgen ondervinden)\b/.test(titleLower) ||
         (/\b(minister:|staatssecretaris:|brussel wijst|tweede kamer|kamerdebat|eff:|onderzoek:|opinie:|review:|getest:)\b/.test(titleLower) && !titleHasHardIncident);
 
       if (isNoiseEditorial) return false;
 
       return (
-        /\b(hack|gehackt|hacken|hackers|hacked|cyberaanval|cyberattack|cyberincident|ransomware|gijzelsoftware|datalek|data breach|data leak|breach|ddos|malware|botnet|infostealers?|nemesiis|hudson rock|compromised hosts?|stolen credentials|credential logs?|trojan|backdoor|achterdeur|webshell|spyware|wiper|rootkit|keylogger|phishingcampagne|supplychain|supply-chain|zero-day|0-day|cve-20\d{2}-\d+|ncsc-20\d{2}-\d+|rce|remote code execution|privilege escalation|authenticatie-bypass|auth bypass|sql injection|critical flaw|maximum-severity|cobalt strike|criminal activity|cybercriminaliteit)\b/.test(lower) ||
+        /\b(hack|gehackt|hacken|hackers|hacked|cyberaanval|cyberaanvallen|cyberattack|cyberattacks|cyberincident|security-incident|ransomware|gijzelsoftware|datalek|datalekken|data breach|data breaches|data leak|breach|lekt persoonlijke|ddos|malware|botnet|infostealers?|nemesiis|hudson rock|compromised hosts?|stolen credentials|credential logs?|trojan|backdoor|achterdeur|webshell|spyware|wiper|rootkit|keylogger|phishingcampagne|supplychain|supply-chain|zero-day|0-day|cve-20\d{2}-\d+|ncsc-20\d{2}-\d+|rce|remote code execution|privilege escalation|authenticatie-bypass|auth bypass|sql injection|critical flaw|maximum-severity|cobalt strike|criminal activity|cybercriminaliteit|bankstoringen|fraudeslachtoffers|mailboxen doorzocht)\b/.test(lower) ||
         (/\b(kwetsbaarheid|kwetsbaarheden|beveiligingslek|lek in|flaw)\b/.test(lower) &&
-          /\b(patch|patches|gepatcht|verholpen|misbruik|misbruikt|gehackt|aanval|noodupdate|noodpatch|kritiek|ernstig|cisco|microsoft|exchange|ivanti|fortinet|fortra|citrix|vmware|linux|windows|apple|chrome|safari|firefox|nvidia|teamviewer|veeam|zimbra|jetbrains|apache|php|openssl|vpn|firewall|router|server|driver|cloud)\b/.test(lower)) ||
+          /\b(patch|patches|gepatcht|verholpen|misbruik|misbruikt|gehackt|aanval|noodupdate|noodpatch|kritiek|ernstig|cisco|microsoft|exchange|ivanti|fortinet|fortra|citrix|vmware|linux|windows|apple|chrome|safari|firefox|nvidia|teamviewer|veeam|zimbra|jetbrains|apache|php|openssl|openwrt|servicenow|vpn|firewall|router|routers|server|driver|cloud|ai-platform)\b/.test(lower)) ||
         (/\b(botnet|servers?|darknet|darkweb|marktplaats|phishing)\b/.test(lower) &&
           /\b(in beslag genomen|ontmanteld|opgerold|takedown|verstoord|waarschuwt)\b/.test(lower)) ||
-        (/\b(storing|uitgevallen|plat|offline)\b/.test(lower) &&
-          /\b(cyberaanval|ddos|ransomware|schiphol|digid|belastingdienst|ziekenhuis|spoedeisende|bank|ideal|kpn|odido|ns|prorail|tennet|stroomnet)\b/.test(lower))
+        (/\b(storing|storingen|uitgevallen|plat|offline|staakt leveringen)\b/.test(lower) &&
+          /\b(cyberaanval|cyberaanvallen|ddos|ransomware|security-incident|schiphol|digid|belastingdienst|ziekenhuis|spoedeisende|bank|ideal|kpn|odido|ns|prorail|tennet|stroomnet|ivanti)\b/.test(lower))
       );
     };
 
@@ -1818,8 +1818,14 @@ app.get('/api/threats/live-sync', async (_req, res) => {
               ];
 
               const hasNlCategory = item.categories.includes('NL') || item.categories.includes('NETHERLANDS');
+              const isDutchEditorialSource =
+                f.sourceLabel.includes('Security.NL') ||
+                f.sourceLabel.includes('Computable.nl') ||
+                f.sourceLabel.includes('NOS Tech') ||
+                f.sourceLabel.includes('Tweakers');
               const isNlMatch =
                 Boolean(f.isOfficialNlCsirt) ||
+                isDutchEditorialSource ||
                 hasNlCategory ||
                 item.nlDomains.length > 0 ||
                 isDutchRelevantText(lower);
@@ -2048,19 +2054,22 @@ app.get('/api/threats/live-sync', async (_req, res) => {
 
     addUpTo((x) => String(x.id || '').startsWith('live-osint-srv-nctv-dtn-'), 1);
     addUpTo((x) => String(x.id || '').startsWith('live-osint-srv-rwnl-'), 3);
-    addUpTo((x) => (x._nlPriority || 0) >= 3, 13);
-    addUpTo((x) => String(x.originCountry || '').includes('@DarkWebInformer'), 2);
+    addUpTo((x) => (x._nlPriority || 0) >= 3, 24);
+    addUpTo((x) => String(x.originCountry || '').includes('@DarkWebInformer'), 3);
+    addUpTo((x) => String(x.originCountry || '').includes('BleepingComputer'), 3);
     addUpTo((x) => String(x.originCountry || '').includes('The Register Security'), 2);
-    addUpTo(() => true, Math.max(0, 20 - selectedItems.length));
+    addUpTo(() => true, Math.max(0, 36 - selectedItems.length));
 
+    // Sorteer alle geselecteerde items strikt chronologisch (nieuwste bovenaan) zodat Dec 23 nooit achter Dec 16 belandt
     selectedItems.sort((a, b) => {
+      const tsDiff = (b._sortTs || 0) - (a._sortTs || 0);
+      if (tsDiff !== 0) return tsDiff;
       const aNlTier = (a._nlPriority || 0) >= 3 ? 1 : 0;
       const bNlTier = (b._nlPriority || 0) >= 3 ? 1 : 0;
-      if (bNlTier !== aNlTier) return bNlTier - aNlTier;
-      return (b._sortTs || 0) - (a._sortTs || 0);
+      return bNlTier - aNlTier;
     });
 
-    const cleanSelected = selectedItems.slice(0, 20).map(({ _sortTs, _nlPriority, _rwDedupeKey, ...cleanItem }) => cleanItem);
+    const cleanSelected = selectedItems.slice(0, 36).map(({ _sortTs, _nlPriority, _rwDedupeKey, ...cleanItem }) => cleanItem);
 
     const payload = {
       success: true,
