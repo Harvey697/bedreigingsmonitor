@@ -130,7 +130,13 @@ function buildReadableSourceLabel(url: string, fallbackName?: string): string {
   if (domain.includes('nctv.nl') && url.includes('/documenten/')) return 'NCTV DTN Rapport december 2026 (PDF)';
   if (domain.includes('nctv.nl') && url.includes('/onderwerpen/d/dtn')) return 'NCTV Actueel Dreigingsniveau (DTN)';
   if (domain.includes('nctv.nl')) return 'NCTV nieuwsbericht';
+  if (domain.includes('rijksoverheid.nl') && url.includes('openbaar-jaarverslag-mivd-2025')) {
+    return 'Rijksoverheid: Openbaar Jaarverslag MIVD 2025';
+  }
   if (domain.includes('rijksoverheid.nl')) return 'Rijksoverheid publicatie';
+  if (domain.includes('eerstekamer.nl')) return 'Eerste Kamer (dossier 29.924)';
+  if (domain.includes('tweedekamer.nl')) return 'Tweede Kamer Kamerstuk';
+  if (domain.includes('defensie.nl') && url.includes('/mivd')) return 'Defensie.nl — MIVD';
   if (domain.includes('ncsc.nl')) return 'NCSC-NL beveiligingsadvies';
   if (domain.includes('security.nl')) return 'Security.NL';
   if (domain.includes('computable.nl')) return 'Computable.nl';
@@ -652,10 +658,10 @@ export function buildStructuredThreatBrief(threat: ThreatItem): StructuredThreat
         const bankName = bankMatch ? bankMatch[1] : 'de getroffen bank';
         wat = `Bank ${bankName} heeft haar publieke website tijdelijk uit de lucht gehaald na een cyberaanval. Volgens het bericht blijven klanten wel toegang houden tot hun spaargeld.`;
       } else {
-        wat = shortenToCrispReport(cleanedDesc || headline, 1800);
+        wat = shortenToCrispReport(cleanedDesc || headline, 4200);
       }
     } else {
-      wat = shortenToCrispReport(cleanedDesc, 1800);
+      wat = shortenToCrispReport(cleanedDesc, 4200);
     }
   }
 
@@ -753,6 +759,18 @@ export function buildStructuredThreatBrief(threat: ThreatItem): StructuredThreat
     slachtoffer = 'Nederland (publieke veiligheid & maatschappelijke instellingen)';
     actorLabel = 'Beoordelende dienst';
     actor = 'NCTV (Nationaal Coördinator Terrorismebestrijding en Veiligheid)';
+  } else if (
+    threat.id === 'th-mivd-openbaar-jaarverslag-2025-samenvatting' ||
+    (combinedLower.includes('mivd') && combinedLower.includes('jaarverslag 2025'))
+  ) {
+    sectorLabel = 'Defensie & Nationale Veiligheid (MIVD)';
+    slachtofferLabel = 'Focusgebieden';
+    slachtoffer = 'Overheid, Defensie, Noordzee, energie, telecom & hightech/halfgeleiders';
+    locatie = 'Nederland & Noordzee';
+    actorLabel = 'Genoemde statelijke actoren';
+    actor = 'Rusland, China en Iran (bron: MIVD Jaarverslag 2025)';
+    herkomst = 'Internationaal';
+    ketenOfInstanties = 'MIVD, AIVD, Unit Veiligheidsonderzoeken (UVO) & Staten-Generaal (dossier 29.924)';
   }
 
   const solutionBundle = buildActionableSolutionsByCategory(cat.kind, threat, combinedLower);

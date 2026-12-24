@@ -11,16 +11,37 @@ const CORS_HEADERS: Record<string, string> = {
 function decodeXmlEntities(str: string): string {
   return str
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/<\/(?:p|div|li|h[1-6]|tr)>/gi, ' ')
+    .replace(/<br\s*\/?>/gi, ' ')
     .replace(/<[^>]*>/g, ' ')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&quot;/g, '"')
-    .replace(/&#039;/g, "'")
-    .replace(/&#39;/g, "'")
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#039;|&apos;|&#39;/gi, "'")
+    .replace(/&#(\d+);/g, (_, code) => {
+      const n = Number(code);
+      return Number.isFinite(n) && n > 0 && n < 0x110000 ? String.fromCharCode(n) : '';
+    })
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+function buildCleanFeedExcerpt(rawText: string, maxChars = 4200): string {
+  const cleaned = (rawText || '')
+    .replace(
+      /\s+(?:Ontdek hoe je Zero Trust implementeert|Lees hoe je IAM effectief inricht|Ontdek de mogelijkheden van ai in het soc|Lees hoe je it- en ot-netwerken veilig scheidt|Bekijk wat NIS2 voor jouw organisatie betekent|Bekijk alle usecases van Computable)\.?/gi,
+      ' '
+    )
+    .replace(/\s*\.{2,}/g, '.')
+    .replace(/\s+([.,;:!?])/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (cleaned.length <= maxChars) return cleaned;
+  const lastSentence = cleaned.lastIndexOf('.', maxChars);
+  const cut = lastSentence > maxChars * 0.55 ? lastSentence + 1 : cleaned.lastIndexOf(' ', maxChars);
+  return cleaned.slice(0, cut > 0 ? cut : maxChars).trim();
 }
 
 const NON_VICTIM_NL_DOMAINS = new Set([
@@ -92,11 +113,12 @@ function parseServerRssItems(
       .filter(Boolean);
     const title = titleMatch ? decodeXmlEntities(titleMatch[1]) : '';
     const rawDescText = descMatch ? decodeXmlEntities(descMatch[1]) : '';
-    const description =
-      rawDescText.length > 1800
-        ? rawDescText.slice(0, rawDescText.lastIndexOf('.', 1800) > 900 ? rawDescText.lastIndexOf('.', 1800) + 1 : rawDescText.lastIndexOf(' ', 1800)).trim()
-        : rawDescText;
     const contentEncoded = encodedMatch ? decodeXmlEntities(encodedMatch[1]) : '';
+    const richestText =
+      contentEncoded && contentEncoded.length > rawDescText.length + 120 && contentEncoded.length > 220
+        ? contentEncoded
+        : rawDescText;
+    const description = buildCleanFeedExcerpt(richestText, 4200);
     const nlDomains = extractNlDomainsFromText(`${title} ${description} ${contentEncoded}`);
     items.push({
       title,

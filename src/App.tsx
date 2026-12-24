@@ -1219,7 +1219,7 @@ export default function App() {
                               </span>
                             </div>
 
-                            <p className="text-sm text-slate-700 mt-3 line-clamp-3 leading-relaxed">
+                            <p className="text-sm text-slate-700 mt-3 line-clamp-6 leading-relaxed break-words">
                               {buildStructuredThreatBrief(threat).wat}
                             </p>
 
@@ -2333,6 +2333,129 @@ export default function App() {
             }}
           />
         )}
+        {/* ACTUEEL JAARVERSLAG: MIVD OPENBAAR JAARVERSLAG 2025 — SAMENVATTING */}
+        {(() => {
+          const matchedMivdReport = threats.find(
+            (t) => t.id === 'th-mivd-openbaar-jaarverslag-2025-samenvatting'
+          );
+
+          return (
+            <section
+              aria-label="MIVD Openbaar Jaarverslag 2025 Samenvatting"
+              className="bg-white border border-sky-200 rounded-2xl p-4 sm:p-5 shadow-xs space-y-4"
+            >
+              <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-3">
+                <div className="space-y-1.5 min-w-0">
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-mono-code">
+                    <span className="font-bold text-sky-800 uppercase">
+                      MIVD · Openbaar Jaarverslag 2025
+                    </span>
+                    <span className="text-slate-300" aria-hidden="true">·</span>
+                    <span className="text-slate-600 tabular-nums">
+                      Gepubliceerd 21 april 2026
+                    </span>
+                    <span className="text-slate-300" aria-hidden="true">·</span>
+                    <span className="text-slate-600">Dossier 29.924</span>
+                  </div>
+
+                  <h3 className="text-base sm:text-lg font-extrabold text-slate-900 leading-snug">
+                    Samenvatting MIVD-jaarverslag: hybride dreiging, edge devices en Noordzee
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-700 leading-relaxed max-w-4xl">
+                    De Militaire Inlichtingen- en Veiligheidsdienst (MIVD, directeur viceadmiraal Peter Reesink)
+                    waarschuwt in het openbaar jaarverslag over 2025 voor een internationale orde onder zware druk
+                    en roept Nederland en Europa op de digitale en fysieke weerbaarheid fors te verhogen.
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 flex-wrap shrink-0">
+                  {matchedMivdReport && (
+                    <button
+                      type="button"
+                      onClick={() => setDetailThreat(matchedMivdReport)}
+                      className="min-h-[40px] sm:min-h-[38px] px-3.5 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                    >
+                      <span>Volledige melding</span>
+                      <ArrowUpRight className="w-4 h-4" />
+                    </button>
+                  )}
+                  <a
+                    href="https://www.rijksoverheid.nl/documenten/rapporten/2026/04/21/openbaar-jaarverslag-mivd-2025"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="min-h-[40px] sm:min-h-[38px] px-3 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-900 border border-slate-200 text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+                  >
+                    <span>Rijksoverheid.nl</span>
+                    <ExternalLink className="w-3.5 h-3.5 text-slate-500" />
+                  </a>
+                  <a
+                    href="https://www.eerstekamer.nl/behandeling/20260421/openbaar_jaarverslag_mivd_2025"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="min-h-[40px] sm:min-h-[38px] px-3 py-2 rounded-xl bg-white hover:bg-sky-50 text-sky-900 border border-sky-200 text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+                  >
+                    <span>Eerste Kamer</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-slate-200/80">
+                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1">
+                  <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wide">
+                    1. Rusland &amp; hybride oorlogvoering
+                  </h4>
+                  <p className="text-xs sm:text-sm text-slate-700 leading-relaxed break-words">
+                    Blijft de grootste en meest directe militaire dreiging voor Europa. Zet cyberaanvallen,
+                    spionage, desinformatie en sabotage in onder de drempel van openlijk conflict en intensiveerde
+                    de inzet van chemische wapens in Oekraïne (bevestigd door MIVD en BND).
+                  </p>
+                </div>
+
+                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1">
+                  <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wide">
+                    2. China &amp; aanvallen op edge devices
+                  </h4>
+                  <p className="text-xs sm:text-sm text-slate-700 leading-relaxed break-words">
+                    Steunt Rusland heimelijk met dual-use goederen, dronetechnologie en radarbeelden. Richt
+                    cyberspionage op overheid, hightech en halfgeleiders via kwetsbaarheden in firewalls, routers
+                    en VPN-gateways, steeds vaker versneld met AI en verkregen broncode.
+                  </p>
+                </div>
+
+                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1">
+                  <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wide">
+                    3. Noordzee &amp; vitale infrastructuur
+                  </h4>
+                  <p className="text-xs sm:text-sm text-slate-700 leading-relaxed break-words">
+                    Door datakabels, energie-infrastructuur en de rol als NAVO-knooppunt blijft Nederland een
+                    strategisch doelwit voor onderwater- en cyberspionage en pogingen tot verstoring van
+                    publieke voorzieningen.
+                  </p>
+                </div>
+
+                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1">
+                  <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wide">
+                    4. Wetgeving &amp; veiligheidsonderzoeken
+                  </h4>
+                  <p className="text-xs sm:text-sm text-slate-700 leading-relaxed break-words">
+                    Actiever gebruik van de Tijdelijke wet cyberoperaties en ca. 17% meer zwaardere A- en
+                    B-veiligheidsonderzoeken via de UVO. Ook waarschuwt de MIVD voor extremistische en
+                    anti-institutionele denkbeelden bij instroom naar Defensie.
+                  </p>
+                </div>
+              </div>
+
+              <p className="text-xs text-slate-600 leading-relaxed pt-2 border-t border-slate-100">
+                <strong className="text-slate-900">Parlementaire update (17 december 2026):</strong> Volgens de{' '}
+                <em>Procesbrief Open Jaarplanbrieven AIVD en MIVD 2027</em> (Kamerstuk 2026D67400) verschijnen de
+                open jaarplanbrieven voor 2027 in het eerste kwartaal van 2027 door de herziening van de
+                Geïntegreerde Aanwijzing Inlichtingen en Veiligheid (GA I&amp;V).
+              </p>
+            </section>
+          );
+        })()}
+
         {/* ACTUELE NATIONALE MELDING: NCTV DREIGINGSBEELD TERRORISME NEDERLAND (DTN) */}
         {(() => {
           const matchedDtnThreat =
