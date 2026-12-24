@@ -2420,16 +2420,6 @@ export default function App() {
           setAiAnalysisThreat(t);
           setAiChatterItem(null);
         }}
-        onOpenVerification={(t) => setVerificationThreat(t)}
-        onAskQuestion={(t) => {
-          setDetailThreat(null);
-          setFeedbackPreselectedThreat(t);
-          setIsFeedbackModalOpen(true);
-        }}
-        onOpenSocialShare={(t) => {
-          setDetailThreat(null);
-          setSocialShareThreat(t);
-        }}
       />
 
       {/* Social Media & LinkedIn / X PDF Samenvatting Modal */}
