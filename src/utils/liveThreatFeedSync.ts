@@ -2730,6 +2730,41 @@ function getVerifiedDarkwebIntelLiveItems(): ThreatItem[] {
   ];
 }
 
+function hasSubstantialRealSummary(titleRaw: string, descRaw: string, proofUrl?: string): boolean {
+  const urlLower = String(proofUrl || '').toLowerCase();
+  const rawDesc = String(descRaw || '');
+  if (urlLower.includes('news.google.com/rss/articles') || rawDesc.includes('news.google.com/rss/articles')) {
+    return false;
+  }
+  if (/Actuele melding rechtstreeks ingelezen uit/i.test(rawDesc)) {
+    return false;
+  }
+  if (/^Nederlands doelwit .+ gepubliceerd door /i.test(rawDesc.trim())) {
+    return false;
+  }
+  if (/Unknown\s*-\s*Netherlands/i.test(titleRaw)) {
+    return false;
+  }
+  const stripped = rawDesc
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\[Automatisch ingelezen[^\]]*\]\.?/gi, '')
+    .replace(/\[Gescrapete primaire bronnen:[^\]]*\]\.?/gi, '')
+    .replace(/Gedetecteerde NL-domeinen in rapport:[^.]+\.?/gi, '')
+    .replace(/\(vermoedelijke aanvalsdatum:[^)]+\)/gi, '')
+    .replace(/https?:\/\/\S+/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (stripped.length < 110) return false;
+  const cleanTitle = String(titleRaw || '').replace(/^\[LIVE[^\]]*\]\s*/i, '').trim().toLowerCase();
+  const normDesc = stripped.toLowerCase();
+  if (cleanTitle.length >= 20 && normDesc.startsWith(cleanTitle.slice(0, 24)) && stripped.length < cleanTitle.length + 60) {
+    return false;
+  }
+  return true;
+}
+
 /**
  * Load cached live OSINT threats from localStorage for instant rendering
  */
@@ -2763,12 +2798,15 @@ export function getCachedLiveThreats(): {
     const parsed = raw ? JSON.parse(raw) : [];
     const parsedMeta = meta ? JSON.parse(meta) : null;
     const rawCachedList: ThreatItem[] = Array.isArray(parsed) && parsed.length > 0 ? parsed : defaultDarkwebItems;
-    const cachedList = rawCachedList.filter(
-      (t) =>
-        t.id.startsWith('live-osint-srv-rwnl-') || (!t.id.startsWith('live-osint-rss-') && !t.id.startsWith('live-osint-srv-'))
-          ? true
-          : isGenuineCyberThreat(t.title.replace(/^\[LIVE\]\s*/i, ''), t.description || '')
-    );
+    const cachedList = rawCachedList.filter((t) => {
+      if (!hasSubstantialRealSummary(t.title || '', t.description || '', t.proofSampleUrl)) {
+        return false;
+      }
+      if (t.id.startsWith('live-osint-srv-rwnl-') || (!t.id.startsWith('live-osint-rss-') && !t.id.startsWith('live-osint-srv-'))) {
+        return true;
+      }
+      return isGenuineCyberThreat(t.title.replace(/^\[LIVE\]\s*/i, ''), t.description || '');
+    });
     return {
       threats: sortThreatsNewestFirst(deduplicateThreats(cachedList.length > 0 ? cachedList : defaultDarkwebItems)),
       lastSyncedAt: parsedMeta?.lastSyncedAt || null,
@@ -2834,6 +2872,9 @@ export async function syncLiveThreatFeeds(forceRefresh = false): Promise<{
             const baseTs = Date.now();
             data.liveThreats.forEach((item: ThreatItem, i: number) => {
               const cleanTitle = (item.title || '').replace(/^\[LIVE\]\s*/i, '');
+              if (!hasSubstantialRealSummary(cleanTitle, item.description || '', item.proofSampleUrl)) {
+                return;
+              }
               const isLiveRssOrSrv =
                 (item.id?.startsWith('live-osint-rss-') || item.id?.startsWith('live-osint-srv-')) &&
                 !item.id?.startsWith('live-osint-srv-rwnl-') &&
@@ -2919,7 +2960,7 @@ export async function syncLiveThreatFeeds(forceRefresh = false): Promise<{
         feed.nlPriority,
         feed.isOfficialNlCsirt
       );
-      if (threat) {
+      if (threat && hasSubstantialRealSummary(threat.title || '', threat.description || '', threat.proofSampleUrl)) {
         liveFetched.push(threat);
         added++;
       }
@@ -2955,7 +2996,7 @@ export async function syncLiveThreatFeeds(forceRefresh = false): Promise<{
                 feed.nlPriority,
                 feed.isOfficialNlCsirt
               );
-              if (threat) {
+              if (threat && hasSubstantialRealSummary(threat.title || '', threat.description || '', threat.proofSampleUrl)) {
                 liveFetched.push(threat);
                 added++;
               }

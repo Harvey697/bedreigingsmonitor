@@ -44,6 +44,41 @@ function buildCleanFeedExcerpt(rawText: string, maxChars = 4200): string {
   return cleaned.slice(0, cut > 0 ? cut : maxChars).trim();
 }
 
+function hasSubstantialRealSummary(titleRaw: string, descRaw: string, proofUrl?: string): boolean {
+  const urlLower = String(proofUrl || '').toLowerCase();
+  const rawDesc = String(descRaw || '');
+  if (urlLower.includes('news.google.com/rss/articles') || rawDesc.includes('news.google.com/rss/articles')) {
+    return false;
+  }
+  if (/Actuele melding rechtstreeks ingelezen uit/i.test(rawDesc)) {
+    return false;
+  }
+  if (/^Nederlands doelwit .+ gepubliceerd door /i.test(rawDesc.trim())) {
+    return false;
+  }
+  if (/Unknown\s*-\s*Netherlands/i.test(titleRaw)) {
+    return false;
+  }
+  const stripped = rawDesc
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\[Automatisch ingelezen[^\]]*\]\.?/gi, '')
+    .replace(/\[Gescrapete primaire bronnen:[^\]]*\]\.?/gi, '')
+    .replace(/Gedetecteerde NL-domeinen in rapport:[^.]+\.?/gi, '')
+    .replace(/\(vermoedelijke aanvalsdatum:[^)]+\)/gi, '')
+    .replace(/https?:\/\/\S+/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (stripped.length < 110) return false;
+  const cleanTitle = String(titleRaw || '').replace(/^\[LIVE[^\]]*\]\s*/i, '').trim().toLowerCase();
+  const normDesc = stripped.toLowerCase();
+  if (cleanTitle.length >= 20 && normDesc.startsWith(cleanTitle.slice(0, 24)) && stripped.length < cleanTitle.length + 60) {
+    return false;
+  }
+  return true;
+}
+
 const NON_VICTIM_NL_DOMAINS = new Set([
   'security.nl',
   'ncsc.nl',
@@ -525,15 +560,6 @@ export async function GET(_request: Request) {
         maxItems: 6,
       },
       {
-        url: 'https://news.google.com/rss/search?q=cyberaanval+OR+hack+OR+ransomware+OR+datalek+OR+NCSC+Nederland&hl=nl&gl=NL&ceid=NL:nl',
-        sourceLabel: 'Google News NL Cyber Monitor',
-        strictFilter: true,
-        nlOnlyRansomware: false,
-        isOfficialNlCsirt: false,
-        nlPriority: 3,
-        maxItems: 6,
-      },
-      {
         url: 'https://cert.europa.eu/publications/security-advisories-rss',
         sourceLabel: 'CERT-EU Advisories',
         strictFilter: false,
@@ -935,6 +961,11 @@ export async function GET(_request: Request) {
           sources.push('Ransomware.live (NL Filter)');
         }
         nlVictims.forEach((rv, rIdx) => {
+          const victimClean = String(rv.victim || '').trim();
+          const descClean = String(rv.description || '').trim();
+          if (!victimClean || /^unknown(\s*-\s*netherlands)?$/i.test(victimClean) || descClean.length < 100) {
+            return;
+          }
           const pubDate = rv.exactTsIso ? new Date(rv.exactTsIso) : new Date(`${rv.discoveredDate}T08:00:00Z`);
           if (isNaN(pubDate.getTime())) return;
           const dateStr = pubDate.toLocaleDateString('nl-NL', {
@@ -1087,7 +1118,10 @@ export async function GET(_request: Request) {
       return bNlTier - aNlTier;
     });
 
-    const cleanSelected = selectedItems.slice(0, 36).map(({ _sortTs, _nlPriority, _rwDedupeKey, ...cleanItem }) => cleanItem);
+    const cleanSelected = selectedItems
+      .filter((item) => hasSubstantialRealSummary(item.title || '', item.description || '', item.proofSampleUrl))
+      .slice(0, 36)
+      .map(({ _sortTs, _nlPriority, _rwDedupeKey, ...cleanItem }) => cleanItem);
 
     const payload = {
       success: true,
