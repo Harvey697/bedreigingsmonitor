@@ -141,6 +141,9 @@ function buildReadableSourceLabel(url: string, fallbackName?: string): string {
   if (domain.includes('fraudehelpdesk.nl')) return 'Fraudehelpdesk.nl waarschuwing';
   if (domain.includes('totalenergies.be')) return 'TotalEnergies België (officiële website)';
   if (domain.includes('brf.be')) return 'BRF.be nieuwsbericht';
+  if (domain.includes('upinthesky.nl')) return 'Up in the Sky (luchtvaartnieuws)';
+  if (domain.includes('proximus.com')) return 'Proximus (officiële website)';
+  if (domain.includes('thehackernews.com')) return 'The Hacker News';
   if (domain.includes('ncsc.nl')) return 'NCSC-NL (officiële website)';
   if (domain.includes('security.nl')) return 'Security.NL';
   if (domain.includes('computable.nl')) return 'Computable.nl';
@@ -793,6 +796,41 @@ export function buildStructuredThreatBrief(threat: ThreatItem): StructuredThreat
     actor = 'Onbekend (ongeautoriseerde toegang, onderzoek loopt)';
     herkomst = 'Onbekend';
     ketenOfInstanties = 'Belgische autoriteiten & privacytoezichthouder (gemeld door TotalEnergies)';
+  } else if (threat.id === 'th-klm-schijvens-datalek-30000-dec2026') {
+    sectorLabel = 'Transport & Luchtvaart (NL)';
+    slachtofferLabel = 'Getroffen organisatie';
+    slachtoffer = 'KLM & Transavia (via extern kledingbestelplatform Schijvens)';
+    locatie = 'Nederland (Schiphol / landelijk)';
+    actorLabel = 'Aanvalstype';
+    actor = 'Onbekend (ketenaanval bij externe leverancier Schijvens)';
+    herkomst = 'Onbekend';
+    ketenOfInstanties = 'Gemeld bij Autoriteit Persoonsgegevens (AP); ca. 30.000 medewerkers geïnformeerd';
+  } else if (threat.id === 'th-proximus-website-logs-datalek-dec2026') {
+    sectorLabel = 'Telecom & Internet (BE)';
+    slachtofferLabel = 'Getroffen organisatie';
+    slachtoffer = 'Proximus (technische logbestanden website)';
+    locatie = 'België (Benelux)';
+    actorLabel = 'Toegang / incident';
+    actor = 'Onbekend (ongeautoriseerde toegang website-logbestanden)';
+    herkomst = 'Onbekend';
+    ketenOfInstanties = 'Proximus / Belga';
+  } else if (threat.id === 'th-whitearmor-lyondellbasell-dec2026') {
+    sectorLabel = 'Chemie & Industrie (Rotterdam relevant)';
+    slachtofferLabel = 'Geclaimd doelwit';
+    slachtoffer = 'LyondellBasell (grote vestigingen in Rotterdam/Botlek)';
+    locatie = 'Rotterdam & Internationaal';
+    actorLabel = 'Ransomwaregroep';
+    actor = 'Whitearmor (Rust-tooling, actief sinds okt 2026)';
+    herkomst = 'Dark web syndicaat';
+  } else if (threat.id === 'th-cisa-kev-catdv-zerodays-dec2026') {
+    sectorLabel = 'Media & Enterprise Software (CISA KEV)';
+    slachtofferLabel = 'Kwetsbaar product';
+    slachtoffer = 'Quantum CatDV Server (versies ouder dan 10.8.1)';
+    locatie = 'Wereldwijd / Europa';
+    actorLabel = 'Exploitatie';
+    actor = 'Actieve zero-day exploitatie (CVE-2026-156441 & CVE-2026-156442)';
+    herkomst = 'Onbekend';
+    ketenOfInstanties = 'CISA KEV Catalogus & Quantum';
   }
 
   const solutionBundle = buildActionableSolutionsByCategory(cat.kind, threat, combinedLower);
