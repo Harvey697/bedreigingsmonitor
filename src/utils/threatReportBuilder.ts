@@ -139,6 +139,8 @@ function buildReadableSourceLabel(url: string, fallbackName?: string): string {
   if (domain.includes('defensie.nl') && url.includes('/mivd')) return 'Defensie.nl — MIVD';
   if (domain.includes('jeroengui.be')) return 'Jeroen Gui — Technische analyse (NFC-relay)';
   if (domain.includes('fraudehelpdesk.nl')) return 'Fraudehelpdesk.nl waarschuwing';
+  if (domain.includes('totalenergies.be')) return 'TotalEnergies België (officiële website)';
+  if (domain.includes('brf.be')) return 'BRF.be nieuwsbericht';
   if (domain.includes('ncsc.nl')) return 'NCSC-NL (officiële website)';
   if (domain.includes('security.nl')) return 'Security.NL';
   if (domain.includes('computable.nl')) return 'Computable.nl';
@@ -782,6 +784,15 @@ export function buildStructuredThreatBrief(threat: ThreatItem): StructuredThreat
     actor = 'Malafide Android-app vermomd als NCSC (live NFC-relay + pincode)';
     herkomst = 'Onbekend (bankhelpdeskfraude)';
     ketenOfInstanties = 'Fraudehelpdesk, NCSC-NL, Security.NL en Jeroen Gui';
+  } else if (threat.id === 'th-totalenergies-belgium-klantenzone-cyberaanval-dec2026') {
+    sectorLabel = 'Energie & Nutsvoorzieningen (BE)';
+    slachtofferLabel = 'Getroffen organisatie';
+    slachtoffer = 'TotalEnergies Power & Gas Belgium (online klantenzone & mobiele app)';
+    locatie = 'België (Benelux)';
+    actorLabel = 'Dader / toegang';
+    actor = 'Onbekend (ongeautoriseerde toegang, onderzoek loopt)';
+    herkomst = 'Onbekend';
+    ketenOfInstanties = 'Belgische autoriteiten & privacytoezichthouder (gemeld door TotalEnergies)';
   }
 
   const solutionBundle = buildActionableSolutionsByCategory(cat.kind, threat, combinedLower);
