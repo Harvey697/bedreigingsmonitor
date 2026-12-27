@@ -137,7 +137,9 @@ function buildReadableSourceLabel(url: string, fallbackName?: string): string {
   if (domain.includes('eerstekamer.nl')) return 'Eerste Kamer (dossier 29.924)';
   if (domain.includes('tweedekamer.nl')) return 'Tweede Kamer Kamerstuk';
   if (domain.includes('defensie.nl') && url.includes('/mivd')) return 'Defensie.nl — MIVD';
-  if (domain.includes('ncsc.nl')) return 'NCSC-NL beveiligingsadvies';
+  if (domain.includes('jeroengui.be')) return 'Jeroen Gui — Technische analyse (NFC-relay)';
+  if (domain.includes('fraudehelpdesk.nl')) return 'Fraudehelpdesk.nl waarschuwing';
+  if (domain.includes('ncsc.nl')) return 'NCSC-NL (officiële website)';
   if (domain.includes('security.nl')) return 'Security.NL';
   if (domain.includes('computable.nl')) return 'Computable.nl';
   if (domain.includes('divd.nl')) return 'DIVD CSIRT Advisory';
@@ -771,6 +773,15 @@ export function buildStructuredThreatBrief(threat: ThreatItem): StructuredThreat
     actor = 'Rusland, China en Iran (bron: MIVD Jaarverslag 2025)';
     herkomst = 'Internationaal';
     ketenOfInstanties = 'MIVD, AIVD, Unit Veiligheidsonderzoeken (UVO) & Staten-Generaal (dossier 29.924)';
+  } else if (threat.id === 'th-ncsc-nep-app-nfc-relay-carrefour-dec2026') {
+    sectorLabel = 'Financiële Sector & Bankhelpdeskfraude';
+    slachtofferLabel = 'Doelwit';
+    slachtoffer = 'Nederlandse & Belgische bankklanten (Android-telefoons en fysieke bankpassen)';
+    locatie = 'Nederland & België';
+    actorLabel = 'Methode & aanval';
+    actor = 'Malafide Android-app vermomd als NCSC (live NFC-relay + pincode)';
+    herkomst = 'Onbekend (bankhelpdeskfraude)';
+    ketenOfInstanties = 'Fraudehelpdesk, NCSC-NL, Security.NL en Jeroen Gui';
   }
 
   const solutionBundle = buildActionableSolutionsByCategory(cat.kind, threat, combinedLower);
