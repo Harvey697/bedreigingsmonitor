@@ -422,8 +422,40 @@ const PRACTICAL_CYBER_TIPS: PracticalTipItem[] = [
 
 const POSITIVE_CYBER_WINS_NL = [
   {
+    id: 'win-politie-ketenaanpak-dec2026',
+    badge: '🚔 POLITIE KETENAANPAK (21 DEC)',
+    title: 'Politie verschuift naar ontmanteling van complete criminele ketens & roept op tot maximale databeveiliging',
+    description:
+      'Op 21 december 2026 lichtte Stan Duijf (hoofd operatiën, Eenheid Landelijke Opsporing en Interventies) toe dat de politie gericht prioriteit geeft aan het uitschakelen van complete criminele infrastructuren, dienstverleners en geldstromen in plaats van alleen losse incidenten. De politie roept organisaties op om persoonsgegevens volgens de hoogste standaarden te beveiligen, nooit losgeld te betalen en altijd aangifte te doen.',
+    source: 'Security.NL & Nationale Politie (21 dec 2026)',
+  },
+  {
+    id: 'win-ncsc-cvnl-ir-platform-dec2026',
+    badge: '🤝 NCSC & CVNL SAMENWERKING (17 DEC)',
+    title: 'NCSC & Cyberveilig Nederland brengen Incident Response-partijen bijeen in gezamenlijk platform',
+    description:
+      'Vanwege de hoge belasting door AI-versnelde cyberaanvallen bracht het NCSC op 17 december 2026 samen met branchevereniging Cyberveilig Nederland Nederlandse incident response-partijen samen in een speciaal platform voor betere prioritering en kennisdeling. Organisaties kregen daarbij concrete feestdagenmaatregelen mee: offline back-ups controleren, bereikbaarheid vastleggen en urgente patches niet uitstellen.',
+    source: 'NCSC-NL & Cyberveilig Nederland (17 dec 2026)',
+  },
+  {
+    id: 'win-cbw-samenwerkingsprotocol-mijnncsc-dec2026',
+    badge: '🏛️ CBW / NIS2 TOEZICHT & MIJNNCSC (DEC)',
+    title: 'Ruim 8.000 organisaties aangesloten via MijnNCSC & gezamenlijk toezichtprotocol Cbw/Wwke operationeel',
+    description:
+      'In december 2026 blijft de uitrol van de Cyberbeveiligingswet (Cbw/NIS2, van kracht sinds 15 augustus 2026) volop in beweging. Essentiële en belangrijke entiteiten registreren zich via MijnNCSC voor directe dreigingsinformatie en ondersteuning vanuit sector-CSIRT’s, terwijl toezichthouders (o.a. RDI, IGJ, NVWA, DNB en AP) hun informatie-uitwisseling en toezicht onderling afstemmen via het gepubliceerde samenwerkingsprotocol.',
+    source: 'NCSC-NL, NCTV & Staatscourant (dec 2026)',
+  },
+  {
+    id: 'win-ncsc-tls-richtlijnen-pqc-27nov',
+    badge: '🔐 NCSC TLS- & PQC-RICHTLIJN (27 NOV)',
+    title: 'NCSC-NL publiceert herziene TLS-richtlijnen met applicatieprofielen & aangescherpt Post-Quantum advies',
+    description:
+      'De vernieuwde NCSC-NL TLS-beveiligingsrichtlijnen (27 november 2026) bieden concrete applicatieprofielen voor websites, API’s en mailservers, merken het gebruik van enkel TLS 1.2 aan als uit te faseren en scherpen het advies voor Post-Quantum Cryptografie (PQC) aan tegen "Harvest Now, Decrypt Later".',
+    source: 'NCSC-NL TLS-beveiligingsrichtlijnen (27 nov 2026)',
+  },
+  {
     id: 'win-politie-europol-castlerat-gootloader-checkjehack-14nov',
-    badge: '🚔 POLITIE & EUROPOL TAKEDOWN (12–13 NOV)',
+    badge: '🚔 OPERATION ENDGAME (12–13 NOV)',
     title: 'Politie & Europol halen 120 CastleRAT & Gootloader malware-servers offline + 893.000 slachtoffer-wachtwoorden op Checkjehack.nl',
     description:
       'Tijdens een grote internationale politieoperatie op 12–13 november 2026 zijn 120 malware-servers (waaronder 6 servers in Nederland) en 39 criminele domeinen van de infostealer- en ClickFix-netwerken CastleRAT en Gootloader uit de lucht gehaald. Honderden besmette websites zijn opgeschoond en 893.000 unieke gestolen wachtwoorden zijn direct toegevoegd aan Politie Checkjehack.nl en Have I Been Pwned zodat Nederlanders zichzelf snel kunnen beschermen.',
@@ -479,11 +511,11 @@ const POSITIVE_CYBER_WINS_NL = [
   },
   {
     id: 'win-divd-ncsc',
-    badge: '🇳🇱 PROACTIEVE BESCHERMING & TRANSPARANTIE',
+    badge: '🇳🇱 DIVD TRANSPARANTIE (30 NOV)',
     title: 'DIVD publiceert openhartig Incidentrapport v2.1 (DIVD-2026-00014) & waarschuwt duizenden beheerders',
     description:
-      'Vrijwilligers van het Dutch Institute for Vulnerability Disclosure (DIVD) waarschuwen Nederlandse organisaties proactief bij nieuwe lekken. Daarnaast deelde DIVD transparant het forensische Incidentrapport v2.1 ("When, not if...") over CVE-2026-102489 & CVE-2026-102490 zodat verdedigers zich tegen AI-gestuurde aanvallen kunnen wapenen.',
-    source: 'DIVD CSIRT & Merlon / NVISO (DIVD_IncidentReport_v2.1.pdf)',
+      'Vrijwilligers van het Dutch Institute for Vulnerability Disclosure (DIVD) waarschuwen Nederlandse organisaties proactief bij nieuwe lekken. Daarnaast deelde DIVD transparant het forensische Incidentrapport v2.1 ("When, not if...") over CVE-2026-102489 & CVE-2026-102490 (met gepatchede Zammad 7.2.2) zodat verdedigers zich tegen AI-gestuurde aanvallen kunnen wapenen.',
+    source: 'DIVD CSIRT & Merlon / NVISO (DIVD_IncidentReport_v2.1.pdf — eind nov 2026)',
     reportUrl:
       'https://merlon-cdn.s3.nl-ams.scw.cloud/acefd0fc-31d7-4887-b983-a39ac35c1a86/DIVD_IncidentReport_v2.1.pdf',
     reportLabel: 'Lees DIVD Incidentrapport v2.1 (PDF)',
@@ -790,7 +822,7 @@ export const DutchCyberResilienceHub: React.FC<DutchCyberResilienceHubProps> = (
                 Positieve Ontwikkelingen: Wat gaat er goed in onze digitale verdediging?
               </h3>
               <p className="text-xs sm:text-sm text-slate-600">
-                Naast dreigingsmeldingen boekt Nederland elke dag tastbare successen in preventie en samenwerking:
+                Naast dreigingsmeldingen boekt Nederland elke dag tastbare successen in preventie en samenwerking (bijgewerkt t/m 28 december 2026):
               </p>
             </div>
           </div>
