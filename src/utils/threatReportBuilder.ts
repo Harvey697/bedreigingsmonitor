@@ -143,6 +143,9 @@ function buildReadableSourceLabel(url: string, fallbackName?: string): string {
   if (domain.includes('brf.be')) return 'BRF.be nieuwsbericht';
   if (domain.includes('upinthesky.nl')) return 'Up in the Sky (luchtvaartnieuws)';
   if (domain.includes('proximus.com')) return 'Proximus (officiële website)';
+  if (domain.includes('ayvensbank.nl')) return 'Ayvens Bank (officiële statusmelding)';
+  if (domain.includes('bankingsupervision.europa.eu')) return 'ECB Banking Supervision';
+  if (domain.includes('dnb.nl')) return 'De Nederlandsche Bank (DNB)';
   if (domain.includes('thehackernews.com')) return 'The Hacker News';
   if (domain.includes('ncsc.nl')) return 'NCSC-NL (officiële website)';
   if (domain.includes('security.nl')) return 'Security.NL';
@@ -831,6 +834,24 @@ export function buildStructuredThreatBrief(threat: ThreatItem): StructuredThreat
     actor = 'Actieve zero-day exploitatie (CVE-2026-156441 & CVE-2026-156442)';
     herkomst = 'Onbekend';
     ketenOfInstanties = 'CISA KEV Catalogus & Quantum';
+  } else if (threat.id === 'th-nl-banken-ayvens-nibc-bng-dec2026') {
+    sectorLabel = 'Financiële Sector & Betaalverkeer (NL)';
+    slachtofferLabel = 'Getroffen instellingen';
+    slachtoffer = 'Ayvens Bank, NIBC & BNG Bank (systemen uit voorzorg offline)';
+    locatie = 'Nederland (landelijk)';
+    actorLabel = 'Status / oorzaak';
+    actor = 'Verhoogde cyberactiviteit & beveiligingsincident (onderzoek loopt)';
+    herkomst = 'Onbekend';
+    ketenOfInstanties = 'DNB, Nederlandse gemeenten (o.a. Oss en Raalte) & MOB';
+  } else if (threat.id === 'th-ecb-verdubbeling-banken-canada-cashrun-dec2026') {
+    sectorLabel = 'Financiële Sector & Toezicht (EU / Canada)';
+    slachtofferLabel = 'Getroffen sector';
+    slachtoffer = 'Europese banken (90 cyberincidenten in 2026) & betalingsverkeer Canada';
+    locatie = 'Europese Unie & Canada';
+    actorLabel = 'Oorzaak / dreiging';
+    actor = 'AI-versnelde aanvallen & IT-leveranciers (~40% via derden)';
+    herkomst = 'Meerdere actoren / wereldwijd';
+    ketenOfInstanties = 'ECB Banking Supervision, DNB, Bank of Canada & CDIC';
   }
 
   const solutionBundle = buildActionableSolutionsByCategory(cat.kind, threat, combinedLower);
