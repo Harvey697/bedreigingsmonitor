@@ -146,6 +146,9 @@ function buildReadableSourceLabel(url: string, fallbackName?: string): string {
   if (domain.includes('ayvensbank.nl')) return 'Ayvens Bank (officiële statusmelding)';
   if (domain.includes('bankingsupervision.europa.eu')) return 'ECB Banking Supervision';
   if (domain.includes('dnb.nl')) return 'De Nederlandsche Bank (DNB)';
+  if (domain.includes('ubeeo.nl')) return 'Ubeeo (officiële incidentverklaring)';
+  if (domain.includes('aivd.nl')) return 'AIVD — Quantum & PQC-publicaties';
+  if (domain.includes('cwi.nl')) return 'CWI — PQC-migratiehandboek';
   if (domain.includes('thehackernews.com')) return 'The Hacker News';
   if (domain.includes('ncsc.nl')) return 'NCSC-NL (officiële website)';
   if (domain.includes('security.nl')) return 'Security.NL';
@@ -852,6 +855,24 @@ export function buildStructuredThreatBrief(threat: ThreatItem): StructuredThreat
     actor = 'AI-versnelde aanvallen & IT-leveranciers (~40% via derden)';
     herkomst = 'Meerdere actoren / wereldwijd';
     ketenOfInstanties = 'ECB Banking Supervision, DNB, Bank of Canada & CDIC';
+  } else if (threat.id === 'th-ubeeo-shinyhunters-odido-politie-jan2027') {
+    sectorLabel = 'Overheid, Telecom & Ketenaanval (NL)';
+    slachtofferLabel = 'Getroffen platform & klanten';
+    slachtoffer = 'Ubeeo (o.a. Odido, Politie, NS, Efteling, Erasmus MC, Universiteit Utrecht)';
+    locatie = 'Nederland (landelijk)';
+    actorLabel = 'Afpersingsgroep';
+    actor = 'ShinyHunters (losgeld geëist onder dreiging publicatie)';
+    herkomst = 'Dark web syndicaat';
+    ketenOfInstanties = 'Autoriteit Persoonsgegevens (AP) & opsporingsonderzoek Politie';
+  } else if (threat.id === 'th-aivd-pqc-migratie-ai-jan2027') {
+    sectorLabel = 'Cryptografie & Nationale Veiligheid (AIVD / NBV)';
+    slachtofferLabel = 'Doelgroep / urgent';
+    slachtoffer = 'Overheden, vitale sectoren & bedrijven met langdurig vertrouwelijke data';
+    locatie = 'Nederland (landelijk)';
+    actorLabel = 'Dreiging';
+    actor = 'Store now, decrypt later & AI-versnelling (RSA / ECC)';
+    herkomst = 'Statelijke actoren (preventieve oproep)';
+    ketenOfInstanties = 'AIVD, NBV, TNO, CWI & NCSC-NL';
   }
 
   const solutionBundle = buildActionableSolutionsByCategory(cat.kind, threat, combinedLower);
